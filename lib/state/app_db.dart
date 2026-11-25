@@ -1,0 +1,87 @@
+import 'dart:convert';
+
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+class AppDb {
+  AppDb._(this._db);
+  final Database _db;
+
+  static Future<AppDb> open() async {
+    final db = await openDatabase(
+      p.join(await getDatabasesPath(), 'mindful.db'),
+      version: 1,
+      onCreate: (db, _) async {
+        await db.execute('''
+          CREATE TABLE accounts(
+            id TEXT PRIMARY KEY,
+            email TEXT NOT NULL UNIQUE,
+            json TEXT NOT NULL
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE entries(
+            user_id TEXT NOT NULL,
+            date TEXT NOT NULL,
+            json TEXT NOT NULL,
+            PRIMARY KEY (user_id, date)
+          )
+        ''');
+      },
+    );
+    return AppDb._(db);
+  }
+
+  // ---- accounts
+  Future<List<Map<String, dynamic>>> loadAccounts() async {
+    final rows = await _db.query('accounts');
+    return rows
+        .map((r) => jsonDecode(r['json'] as String) as Map<String, dynamic>)
+        .toList();
+  }
+
+  Future<void> saveAccounts(List<Map<String, dynamic>> accounts) async {
+    final batch = _db.batch();
+    for (final a in accounts) {
+      batch.insert(
+        'accounts',
+        {'id': a['id'], 'email': a['email'], 'json': jsonEncode(a)},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  // ---- entries
+  /// userId -> (date -> json)
+  Future<Map<String, List<Map<String, dynamic>>>> loadAllEntries() async {
+    final rows = await _db.query('entries');
+    final out = <String, List<Map<String, dynamic>>>{};
+    for (final r in rows) {
+      out
+          .putIfAbsent(r['user_id'] as String, () => [])
+          .add(jsonDecode(r['json'] as String) as Map<String, dynamic>);
+    }
+    return out;
+  }
+
+  Future<void> upsertEntry(
+      String userId, String date, Map<String, dynamic> json) {
+    return _db.insert(
+      'entries',
+      {'user_id': userId, 'date': date, 'json': jsonEncode(json)},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteEntry(String userId, String date) => _db.delete(
+        'entries',
+        where: 'user_id = ? AND date = ?',
+        whereArgs: [userId, date],
+      );
+
+  Future<void> deleteAllEntries(String userId) =>
+      _db.delete('entries', where: 'user_id = ?', whereArgs: [userId]);
+
+  Future<List<Map<String, Object?>>> rows(String table) => _db.query(table);
+}

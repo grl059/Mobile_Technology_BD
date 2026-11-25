@@ -10,20 +10,41 @@ import '../core/palette.dart';
 import '../models/models.dart';
 import 'achievements.dart';
 
+import 'app_db.dart';
+
 /// Аппын бүх төлөв. Өгөгдөл `shared_preferences`-д төхөөрөмж дээр хадгалагдана.
 ///
 /// Алдааны үед `String?` буцаадаг функцууд l10n түлхүүр (жишээ нь
 /// `err.emailTaken`) буцаана; амжилттай бол `null`.
 class AppState extends ChangeNotifier {
-  AppState._(this._prefs);
+  AppState._(this._prefs, this._db);
 
   final SharedPreferences _prefs;
-
+  final AppDb _db;
   static const supportedLanguages = ['mn', 'en'];
+
+  /// userId -> (dateKey -> MoodEntry). Эхлэхэд DB-ээс бүгдийг уншиж санах ойд хадгална.
+  final Map<String, Map<String, MoodEntry>> _store = {};
 
   static Future<AppState> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final state = AppState._(prefs);
+    final db = await AppDb.open();
+    final state = AppState._(prefs, db);
+
+    state._accounts = (await db.loadAccounts())
+        .map(UserAccount.tryParse)
+        .whereType<UserAccount>()
+        .toList();
+
+    final all = await db.loadAllEntries();
+    all.forEach((userId, list) {
+      final map = state._store.putIfAbsent(userId, () => {});
+      for (final json in list) {
+        final e = MoodEntry.tryParse(json);
+        if (e != null) map[dateKey(e.date)] = e;
+      }
+    });
+
     state._restore();
     return state;
   }
@@ -69,10 +90,6 @@ class AppState extends ChangeNotifier {
     final lang = _prefs.getString('app.lang');
     if (lang != null && supportedLanguages.contains(lang)) language = lang;
 
-    _accounts = _readList('accounts')
-        .map(UserAccount.tryParse)
-        .whereType<UserAccount>()
-        .toList();
     final sessionId = _prefs.getString('session');
     for (final a in _accounts) {
       if (a.id == sessionId) user = a;
@@ -97,11 +114,7 @@ class AppState extends ChangeNotifier {
   String _k(String name) => 'u/${user!.id}/$name';
 
   void _loadUserData() {
-    _entries = {};
-    for (final json in _readList(_k('entries'))) {
-      final e = MoodEntry.tryParse(json);
-      if (e != null) _entries[dateKey(e.date)] = e;
-    }
+    _entries = _store.putIfAbsent(user!.id, () => {});
     notifications = _readList(_k('notifs'))
         .map(AppNotification.tryParse)
         .whereType<AppNotification>()
@@ -161,10 +174,7 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------- Хадгалалт
 
   void _saveAccounts() {
-    _prefs.setString(
-      'accounts',
-      jsonEncode(_accounts.map((a) => a.toJson()).toList()),
-    );
+    _db.saveAccounts(_accounts.map((a) => a.toJson()).toList());
   }
 
   void _saveEntries() {
@@ -320,7 +330,8 @@ class AppState extends ChangeNotifier {
     final account = _findByEmail(normalizeEmail(email));
     if (account == null) return 'err.noAccount';
     final salt = _newSalt();
-    _replaceAccount(account.copyWith(salt: salt, hash: _hash(salt, newPassword)));
+    _replaceAccount(
+        account.copyWith(salt: salt, hash: _hash(salt, newPassword)));
     return null;
   }
 
@@ -398,14 +409,15 @@ class AppState extends ChangeNotifier {
   }) {
     final before = _unlocked.keys.toSet();
     final d = dateOnly(date);
-    _entries[dateKey(d)] = MoodEntry(
+    final entry = MoodEntry(
       date: d,
       mood: mood,
       note: note.trim(),
       tags: List<String>.of(tags),
       updatedAt: DateTime.now(),
     );
-    _saveEntries();
+    _entries[dateKey(d)] = entry;
+    _db.upsertEntry(user!.id, dateKey(d), entry.toJson());
     refreshNotifications(notify: false);
     notifyListeners();
     return _unlocked.keys.where((id) => !before.contains(id)).toList();
@@ -413,7 +425,7 @@ class AppState extends ChangeNotifier {
 
   void deleteEntry(DateTime date) {
     _entries.remove(dateKey(date));
-    _saveEntries();
+    _db.deleteEntry(user!.id, dateKey(date));
     refreshNotifications(notify: false);
     notifyListeners();
   }
@@ -442,14 +454,14 @@ class AppState extends ChangeNotifier {
 
   void clearAllData() {
     if (user == null) return;
-    _entries = {};
+    _entries.clear(); // `= {}` биш, _store-той холбоо тасрахгүй
+    _db.deleteAllEntries(user!.id); // `_saveEntries();`-ийн оронд
     notifications = [];
     _dismissed = {};
     _resetProgress();
     _prefs.remove(_k('challenge'));
     _prefs.remove(_k('badges'));
     _prefs.remove(_k('breath'));
-    _saveEntries();
     _saveNotifications();
     _saveDismissed();
     refreshNotifications(notify: false);

@@ -106,12 +106,6 @@ class AboutPage extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          Text(
-            s('about.footer'),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: p.muted),
-          ),
         ],
       ),
     );

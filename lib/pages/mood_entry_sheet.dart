@@ -5,7 +5,7 @@ import '../core/core.dart';
 import '../models/models.dart';
 import '../state/app_scope.dart';
 import '../widgets/widgets.dart';
-import 'breathing_page.dart';
+import 'breathing_tip.dart';
 
 /// Өдрийн мэдрэмж тэмдэглэх (эсвэл засах) доод цонх.
 /// [date] өгөхгүй бол өнөөдрийг ашиглана.
@@ -67,31 +67,18 @@ class _MoodEntrySheetState extends State<MoodEntrySheet> {
     if (fresh.isNotEmpty) showConfetti(context);
     navigator.pop();
 
-    // Хүнд мэдрэмж бол амьсгалын дасгал санал болгоно; шинэ тэмдэг нээгдвэл
-    // түүнийг эхэнд мэдэгдэнэ.
-    final hard = mood == MoodType.sad || mood == MoodType.angry;
-    final String message;
-    if (fresh.isNotEmpty) {
-      message = s.f('ach.new', {'name': s('ach.${fresh.first}')});
-    } else if (hard) {
-      message = s('breath.suggest');
-    } else {
-      message = s('sheet.saved');
-    }
+    // Шинэ тэмдэг нээгдвэл түүнийг мэдэгдэнэ, үгүй бол "хадгалагдлаа".
+    final message = fresh.isNotEmpty
+        ? s.f('ach.new', {'name': s('ach.${fresh.first}')})
+        : s('sheet.saved');
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: Duration(seconds: hard ? 7 : 4),
-          action: hard
-              ? SnackBarAction(
-                  label: s('breath.suggestAction'),
-                  onPressed: () => navigator.push(BreathingPage.route()),
-                )
-              : null,
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(message)));
+
+    // Сөрөг мэдрэмж бол амьсгалын дасгалын текстэн зөвлөмж гаргана.
+    if (isHardMood(mood)) {
+      showBreathingTip(navigator.context, mood);
+    }
   }
 
   Future<void> _delete() async {

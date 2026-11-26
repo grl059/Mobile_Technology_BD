@@ -11,10 +11,13 @@ enum _Run { idle, running, paused, done }
 /// Амьсгалын дасгал: томорч жижгэрэх тойргоор амьсгалыг удирдана.
 /// Үе шат солигдох бүрт зөөлөн чичиргээ өгнө (идэвхтэй бол).
 class BreathingPage extends StatefulWidget {
-  const BreathingPage({super.key});
+  const BreathingPage({this.initial = relaxBreathing, super.key});
 
-  static Route<void> route() =>
-      MaterialPageRoute<void>(builder: (_) => const BreathingPage());
+  /// Эхэнд сонгогдсон байх арга (зөвлөмжөөс ирэхэд тохирох аргыг дамжуулна).
+  final BreathTechnique initial;
+
+  static Route<void> route({BreathTechnique initial = relaxBreathing}) =>
+      MaterialPageRoute<void>(builder: (_) => BreathingPage(initial: initial));
 
   @override
   State<BreathingPage> createState() => _BreathingPageState();
@@ -24,7 +27,7 @@ class _BreathingPageState extends State<BreathingPage>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _ctrl;
 
-  BreathTechnique _tech = relaxBreathing;
+  late BreathTechnique _tech = widget.initial;
   int _minutes = 1;
   bool _haptic = true;
   _Run _run = _Run.idle;

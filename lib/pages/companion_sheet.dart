@@ -52,7 +52,6 @@ class _CompanionSheetState extends State<CompanionSheet> {
     final s = context.s;
     final name = s(_draft.nameKey);
     final hidden = _draft.size == CompanionSize.hidden;
-    final avatarSize = _draft.size == CompanionSize.small ? 96.0 : 150.0;
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -134,7 +133,7 @@ class _CompanionSheetState extends State<CompanionSheet> {
                             child: CompanionAvatar(
                               kind: _draft.kind,
                               mood: MoodType.happy,
-                              size: hidden ? 110 : avatarSize,
+                              size: hidden ? 110 : 150,
                             ),
                           ),
                         ),

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -9,21 +8,47 @@ import '../core/dates.dart';
 import '../core/palette.dart';
 import '../models/models.dart';
 import 'achievements.dart';
+import 'app_db.dart';
+import 'auth_backend.dart';
 
-/// Аппын бүх төлөв. Өгөгдөл `shared_preferences`-д төхөөрөмж дээр хадгалагдана.
+/// Аппын бүх төлөв. Бүртгэл, тэмдэглэл SQLite-д, тохиргоо `shared_preferences`-д
+/// төхөөрөмж дээр хадгалагдана. Нэвтрэлт, нууц үг сэргээх нь [AuthBackend]
+/// (Firebase Authentication)-ээр дамжина.
 ///
 /// Алдааны үед `String?` буцаадаг функцууд l10n түлхүүр (жишээ нь
 /// `err.emailTaken`) буцаана; амжилттай бол `null`.
 class AppState extends ChangeNotifier {
-  AppState._(this._prefs);
+  AppState._(this._prefs, this._db, this._auth);
 
   final SharedPreferences _prefs;
-
+  final AppDb _db;
+  final AuthBackend _auth;
   static const supportedLanguages = ['mn', 'en'];
 
-  static Future<AppState> load() async {
+  /// userId -> (dateKey -> MoodEntry). Эхлэхэд DB-ээс бүгдийг уншиж санах ойд хадгална.
+  final Map<String, Map<String, MoodEntry>> _store = {};
+
+  static Future<AppState> load({
+    AuthBackend auth = const FirebaseAuthBackend(),
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    final state = AppState._(prefs);
+    final db = await AppDb.open();
+    final state = AppState._(prefs, db, auth);
+
+    state._accounts = (await db.loadAccounts())
+        .map(UserAccount.tryParse)
+        .whereType<UserAccount>()
+        .toList();
+
+    final all = await db.loadAllEntries();
+    all.forEach((userId, list) {
+      final map = state._store.putIfAbsent(userId, () => {});
+      for (final json in list) {
+        final e = MoodEntry.tryParse(json);
+        if (e != null) map[dateKey(e.date)] = e;
+      }
+    });
+
     state._restore();
     return state;
   }
@@ -69,10 +94,6 @@ class AppState extends ChangeNotifier {
     final lang = _prefs.getString('app.lang');
     if (lang != null && supportedLanguages.contains(lang)) language = lang;
 
-    _accounts = _readList('accounts')
-        .map(UserAccount.tryParse)
-        .whereType<UserAccount>()
-        .toList();
     final sessionId = _prefs.getString('session');
     for (final a in _accounts) {
       if (a.id == sessionId) user = a;
@@ -97,11 +118,7 @@ class AppState extends ChangeNotifier {
   String _k(String name) => 'u/${user!.id}/$name';
 
   void _loadUserData() {
-    _entries = {};
-    for (final json in _readList(_k('entries'))) {
-      final e = MoodEntry.tryParse(json);
-      if (e != null) _entries[dateKey(e.date)] = e;
-    }
+    _entries = _store.putIfAbsent(user!.id, () => {});
     notifications = _readList(_k('notifs'))
         .map(AppNotification.tryParse)
         .whereType<AppNotification>()
@@ -161,10 +178,7 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------- Хадгалалт
 
   void _saveAccounts() {
-    _prefs.setString(
-      'accounts',
-      jsonEncode(_accounts.map((a) => a.toJson()).toList()),
-    );
+    _db.saveAccounts(_accounts.map((a) => a.toJson()).toList());
   }
 
   void _saveEntries() {
@@ -242,12 +256,6 @@ class AppState extends ChangeNotifier {
 
   static const minPasswordLength = 6;
 
-  String _newSalt() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    return base64UrlEncode(bytes);
-  }
-
   String _hash(String salt, String password) {
     return sha256.convert(utf8.encode('$salt:$password')).toString();
   }
@@ -259,20 +267,27 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  String? register({
+  /// Firebase-д шинэ бүртгэл үүсгээд, төхөөрөмж дээр профайл нээнэ.
+  /// Нууц үгийг Firebase хадгална; апп өөрөө нууц үг хадгалахгүй.
+  Future<String?> register({
     required String name,
     required String email,
     required String password,
-  }) {
+  }) async {
     final mail = normalizeEmail(email);
     if (_findByEmail(mail) != null) return 'err.emailTaken';
-    final salt = _newSalt();
+    final result = await _auth.register(
+      email: mail,
+      password: password,
+      displayName: name.trim(),
+    );
+    if (result.error != null) return result.error;
     final account = UserAccount(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: result.uid!,
       name: name.trim(),
       email: mail,
-      salt: salt,
-      hash: _hash(salt, password),
+      salt: '',
+      hash: '',
     );
     _accounts = [..._accounts, account];
     _saveAccounts();
@@ -280,11 +295,40 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  String? login(String email, String password) {
-    final account = _findByEmail(normalizeEmail(email));
-    if (account == null) return 'err.noAccount';
-    if (account.hash != _hash(account.salt, password)) {
-      return 'err.wrongPassword';
+  /// Firebase-ээр нэвтэрнэ. Өөр төхөөрөмж дээр бүртгүүлсэн бол энд шинэ
+  /// профайл үүсгэнэ (тэмдэглэлүүд төхөөрөмж бүр дээр тусдаа хадгалагдана).
+  Future<String?> login(String email, String password) async {
+    final mail = normalizeEmail(email);
+    final local = _findByEmail(mail);
+    var result = await _auth.signIn(email: mail, password: password);
+
+    // Firebase-ээс өмнө зөвхөн энэ төхөөрөмж дээр үүсгэсэн бүртгэл: нууц үг нь
+    // таарвал ижил и-мэйл, нууц үгээр Firebase-д бүртгээд нэвтрүүлнэ.
+    const notFound = {'err.noAccount', 'err.wrongPassword', 'err.invalidCredential'};
+    if (notFound.contains(result.error) &&
+        local != null &&
+        local.hash.isNotEmpty &&
+        local.hash == _hash(local.salt, password)) {
+      final migrated = await _auth.register(
+        email: mail,
+        password: password,
+        displayName: local.name,
+      );
+      if (migrated.error == null) result = migrated;
+    }
+    if (result.error != null) return result.error;
+
+    var account = local;
+    if (account == null) {
+      account = UserAccount(
+        id: result.uid!,
+        name: result.displayName ?? mail.split('@').first,
+        email: mail,
+        salt: '',
+        hash: '',
+      );
+      _accounts = [..._accounts, account];
+      _saveAccounts();
     }
     _signIn(account);
     return null;
@@ -311,33 +355,23 @@ class AppState extends ChangeNotifier {
     companion = const CompanionSettings();
     reminder = const ReminderSettings();
     _prefs.remove('session');
+    _auth.signOut();
     notifyListeners();
   }
 
-  /// Бүртгэлгүй (нэвтрээгүй) үед нууц үг сэргээнэ. Аппд сервер байхгүй тул
-  /// и-мэйл хаяг төхөөрөмж дээр бүртгэлтэй эсэхийг шалгаад шууд шинэчилнэ.
-  String? resetPassword(String email, String newPassword) {
-    final account = _findByEmail(normalizeEmail(email));
-    if (account == null) return 'err.noAccount';
-    final salt = _newSalt();
-    _replaceAccount(account.copyWith(salt: salt, hash: _hash(salt, newPassword)));
-    return null;
+  /// Нууц үг мартсан үед: шинэчлэх холбоосыг Firebase и-мэйлээр илгээнэ.
+  Future<String?> resetPassword(String email) {
+    return _auth.sendPasswordReset(
+      normalizeEmail(email),
+      languageCode: language,
+    );
   }
 
-  bool checkPassword(String password) {
-    final u = user;
-    if (u == null) return false;
-    return u.hash == _hash(u.salt, password);
-  }
-
-  String? changePassword(String current, String next) {
+  /// Нэвтэрсэн хэрэглэгчийн нууц үгийг солино (одоогийн нууц үгээр баталгаажуулна).
+  Future<String?> changePassword(String current, String next) async {
     final u = user;
     if (u == null) return 'err.noAccount';
-    if (!checkPassword(current)) return 'err.wrongPassword';
-    final salt = _newSalt();
-    _replaceAccount(u.copyWith(salt: salt, hash: _hash(salt, next)));
-    notifyListeners();
-    return null;
+    return _auth.changePassword(email: u.email, current: current, next: next);
   }
 
   String? updateProfile({
@@ -398,14 +432,15 @@ class AppState extends ChangeNotifier {
   }) {
     final before = _unlocked.keys.toSet();
     final d = dateOnly(date);
-    _entries[dateKey(d)] = MoodEntry(
+    final entry = MoodEntry(
       date: d,
       mood: mood,
       note: note.trim(),
       tags: List<String>.of(tags),
       updatedAt: DateTime.now(),
     );
-    _saveEntries();
+    _entries[dateKey(d)] = entry;
+    _db.upsertEntry(user!.id, dateKey(d), entry.toJson());
     refreshNotifications(notify: false);
     notifyListeners();
     return _unlocked.keys.where((id) => !before.contains(id)).toList();
@@ -413,7 +448,7 @@ class AppState extends ChangeNotifier {
 
   void deleteEntry(DateTime date) {
     _entries.remove(dateKey(date));
-    _saveEntries();
+    _db.deleteEntry(user!.id, dateKey(date));
     refreshNotifications(notify: false);
     notifyListeners();
   }
@@ -442,14 +477,14 @@ class AppState extends ChangeNotifier {
 
   void clearAllData() {
     if (user == null) return;
-    _entries = {};
+    _entries.clear(); // `= {}` биш, _store-той холбоо тасрахгүй
+    _db.deleteAllEntries(user!.id); // `_saveEntries();`-ийн оронд
     notifications = [];
     _dismissed = {};
     _resetProgress();
     _prefs.remove(_k('challenge'));
     _prefs.remove(_k('badges'));
     _prefs.remove(_k('breath'));
-    _saveEntries();
     _saveNotifications();
     _saveDismissed();
     refreshNotifications(notify: false);

@@ -211,13 +211,3 @@ ThemeData buildTheme(AppThemeMode mode) {
     ),
   );
 }
-
-/// Профайлын аватарын өнгөнүүд.
-const List<Color> avatarColors = [
-  Color(0xFF587B6B),
-  Color(0xFF6C8FB5),
-  Color(0xFF8E7BB5),
-  Color(0xFFC08B6B),
-  Color(0xFFB5738A),
-  Color(0xFF7A8C99),
-];

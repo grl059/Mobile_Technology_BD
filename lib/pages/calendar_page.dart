@@ -44,11 +44,6 @@ class _CalendarPageState extends State<CalendarPage> {
     );
     final byDay = <int, MoodEntry>{for (final e in entries) e.date.day: e};
 
-    final counts = <MoodType, int>{};
-    for (final e in entries) {
-      counts[e.mood] = (counts[e.mood] ?? 0) + 1;
-    }
-
     final weeks = <Widget>[];
     for (var row = 0; row < cellCount ~/ 7; row++) {
       weeks.add(
@@ -121,7 +116,7 @@ class _CalendarPageState extends State<CalendarPage> {
         ),
         const SizedBox(height: 26),
         SectionHeading(
-          title: s('cal.summary'),
+          title: s('cal.notes'),
           action: s.f('cal.days', {'n': '${entries.length}'}),
         ),
         if (entries.isEmpty)
@@ -133,22 +128,11 @@ class _CalendarPageState extends State<CalendarPage> {
             ),
           )
         else
-          for (final mood in MoodType.values)
-            _SummaryRow(
-              mood: mood,
-              label: s(mood.labelKey),
-              days: s.f('cal.days', {'n': '${counts[mood] ?? 0}'}),
-              fraction: (counts[mood] ?? 0) / entries.length,
-            ),
-        if (entries.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          SectionHeading(title: s('cal.notes')),
           for (final e in entries.reversed)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _EntryTile(entry: e),
             ),
-        ],
       ],
     );
   }
@@ -220,55 +204,6 @@ class _DayCell extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
-    required this.mood,
-    required this.label,
-    required this.days,
-    required this.fraction,
-  });
-
-  final MoodType mood;
-  final String label;
-  final String days;
-  final double fraction;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 13),
-      child: Row(
-        children: [
-          MoodFace(mood, size: 28),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 90,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                Text(days, style: TextStyle(fontSize: 11, color: p.muted)),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(9),
-              child: LinearProgressIndicator(
-                value: fraction,
-                minHeight: 7,
-                color: mood.color,
-                backgroundColor: p.soft,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

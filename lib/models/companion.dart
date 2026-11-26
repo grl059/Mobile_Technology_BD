@@ -1,8 +1,9 @@
 /// Хэрэглэгчийн сонгох боломжтой найзын төрлүүд (өөрсдийн зурсан дүрүүд).
 enum CompanionKind { sun, bubble, mushroom, star, leaf }
 
-/// Нүүр хуудсан дээрх найзын харагдах хэмжээ.
-enum CompanionSize { large, small, hidden }
+/// Нүүр хуудсан дээрх найзын харагдах байдал: харуулах эсвэл нуух.
+/// (Өмнө нь хадгалсан "small" утга [CompanionSettings.fromJson]-д `large` болно.)
+enum CompanionSize { large, hidden }
 
 /// Сонгосон найз ба хэмжээ. Хэрэглэгч бүрт тусдаа хадгалагдана.
 class CompanionSettings {

@@ -52,7 +52,7 @@ class SettingsPage extends StatelessWidget {
               Avatar(
                 size: 54,
                 name: user?.name ?? '',
-                colorIndex: user?.avatar ?? 0,
+                animal: user?.avatar ?? 0,
               ),
               const SizedBox(width: 12),
               Expanded(

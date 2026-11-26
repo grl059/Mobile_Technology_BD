@@ -4,6 +4,7 @@ import '../core/core.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/widgets.dart';
+import 'legal_page.dart';
 
 /// Нэвтрэх / бүртгүүлэх хуудас.
 class AuthPage extends StatefulWidget {
@@ -22,6 +23,7 @@ class _AuthPageState extends State<AuthPage> {
   bool _isLogin = true;
   bool _obscure = true;
   bool _accepted = false;
+  bool _busy = false;
   String? _errorKey;
 
   @override
@@ -39,19 +41,28 @@ class _AuthPageState extends State<AuthPage> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_busy) return;
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
     final app = AppScope.read(context);
+    setState(() {
+      _busy = true;
+      _errorKey = null;
+    });
     final String? error = _isLogin
-        ? app.login(_email.text, _password.text)
-        : app.register(
+        ? await app.login(_email.text, _password.text)
+        : await app.register(
             name: _name.text,
             email: _email.text,
             password: _password.text,
           );
     // Амжилттай бол AppState өөрчлөгдөж, MaterialApp үндсэн хуудас руу шилжүүлнэ.
-    if (error != null) setState(() => _errorKey = error);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _errorKey = error;
+    });
   }
 
   Future<void> _forgotPassword() async {
@@ -70,29 +81,16 @@ class _AuthPageState extends State<AuthPage> {
     final s = context.s;
     final app = context.app;
 
+    // Бүтэн дэлгэцээр: картын хүрээгүй, дэлгэцийн дэвсгэр дээр шууд байрлана.
     return Scaffold(
-      backgroundColor: p.canvas,
+      backgroundColor: p.page,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 430),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-                decoration: BoxDecoration(
-                  color: p.page,
-                  borderRadius: BorderRadius.circular(34),
-                  border: Border.all(color: p.card.withAlpha(217), width: 5),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x25314339),
-                      blurRadius: 50,
-                      offset: Offset(0, 20),
-                    ),
-                  ],
-                ),
-                child: Form(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -271,8 +269,10 @@ class _AuthPageState extends State<AuthPage> {
                         icon: _isLogin
                             ? AppIcons.arrowRight
                             : AppIcons.userPlus,
-                        label: _isLogin ? s('auth.login') : s('auth.createBtn'),
-                        onTap: (_isLogin || _accepted) ? _submit : null,
+                        label: _busy
+                            ? s('common.wait')
+                            : (_isLogin ? s('auth.login') : s('auth.createBtn')),
+                        onTap: (!_busy && (_isLogin || _accepted)) ? _submit : null,
                       ),
                       const SizedBox(height: 16),
                       Row(
@@ -313,14 +313,50 @@ class _AuthPageState extends State<AuthPage> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 18),
+                      const _LegalLinks(),
                     ],
                   ),
                 ),
-              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Үйлчилгээний нөхцөл ба нууцлалын бодлогын холбоос (нэвтрэх хуудасны доод талд).
+class _LegalLinks extends StatelessWidget {
+  const _LegalLinks();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final p = context.pal;
+    final style = TextStyle(
+      fontSize: 12,
+      color: p.accent,
+      fontWeight: FontWeight.w600,
+    );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        TextButton(
+          key: const Key('auth_terms_link'),
+          onPressed: () =>
+              pushPage<void>(context, const LegalPage(kind: LegalKind.terms)),
+          child: Text(s('legal.terms'), style: style),
+        ),
+        Text('·', style: TextStyle(color: p.muted)),
+        TextButton(
+          key: const Key('auth_privacy_link'),
+          onPressed: () =>
+              pushPage<void>(context, const LegalPage(kind: LegalKind.privacy)),
+          child: Text(s('legal.privacy'), style: style),
+        ),
+      ],
     );
   }
 }
@@ -567,7 +603,7 @@ class _TermsRow extends StatelessWidget {
   }
 }
 
-/// Нууц үг сэргээх цонх. Сервер байхгүй тул төхөөрөмж дээрх бүртгэлийг шууд шинэчилнэ.
+/// Нууц үг сэргээх цонх: Firebase шинэчлэх холбоосыг и-мэйлээр илгээнэ.
 class _ResetPasswordDialog extends StatefulWidget {
   const _ResetPasswordDialog({required this.initialEmail});
 
@@ -580,7 +616,7 @@ class _ResetPasswordDialog extends StatefulWidget {
 class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _email;
-  final _password = TextEditingController();
+  bool _busy = false;
   String? _errorKey;
 
   @override
@@ -592,15 +628,22 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
   @override
   void dispose() {
     _email.dispose();
-    _password.dispose();
     super.dispose();
   }
 
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    final error = AppScope.read(context).resetPassword(_email.text, _password.text);
+  Future<void> _send() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _errorKey = null;
+    });
+    final error = await AppScope.read(context).resetPassword(_email.text);
+    if (!mounted) return;
     if (error != null) {
-      setState(() => _errorKey = error);
+      setState(() {
+        _busy = false;
+        _errorKey = error;
+      });
       return;
     }
     Navigator.of(context).pop(true);
@@ -636,22 +679,10 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
                 hint: 'name@email.com',
                 icon: AppIcons.mail,
                 keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _send(),
                 validator: (v) => (v == null || !AppState.isValidEmail(v))
                     ? s('err.emailInvalid')
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              AuthField(
-                controller: _password,
-                label: s('auth.newPassword'),
-                hint: '••••••••',
-                icon: AppIcons.lock,
-                obscureText: true,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _save(),
-                validator: (v) => (v == null || v.length < AppState.minPasswordLength)
-                    ? s('err.passwordShort')
                     : null,
               ),
               if (_errorKey != null) ...[
@@ -675,9 +706,10 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
           child: Text(s('common.cancel'), style: TextStyle(color: p.muted)),
         ),
         TextButton(
-          onPressed: _save,
+          key: const Key('reset_send'),
+          onPressed: _busy ? null : _send,
           child: Text(
-            s('common.save'),
+            _busy ? s('common.wait') : s('auth.resetSend'),
             style: TextStyle(color: p.accent, fontWeight: FontWeight.w700),
           ),
         ),

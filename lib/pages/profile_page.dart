@@ -5,7 +5,8 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/widgets.dart';
 
-/// Профайл засах: нэр, и-мэйл, төрсөн өдөр, аватарын өнгө, нууц үг солих.
+/// Профайл засах: нэр, төрсөн өдөр, амьтны аватар, нууц үг солих.
+/// И-мэйл нь Firebase-ийн бүртгэлтэй холбоотой тул энд солигдохгүй.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
@@ -23,6 +24,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   DateTime? _birthday;
   int _avatar = 0;
+  bool _busy = false;
   String? _errorKey;
 
   @override
@@ -75,16 +77,29 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (_busy) return;
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
     final app = AppScope.read(context);
     final s = context.s;
 
-    final wantsPasswordChange = _newPassword.text.isNotEmpty;
-    if (wantsPasswordChange && !app.checkPassword(_currentPassword.text)) {
-      setState(() => _errorKey = 'err.wrongPassword');
-      return;
+    // Нууц үг солих бол эхлээд Firebase-ээр шалгаж солино.
+    if (_newPassword.text.isNotEmpty) {
+      setState(() {
+        _busy = true;
+        _errorKey = null;
+      });
+      final passwordError = await app.changePassword(
+        _currentPassword.text,
+        _newPassword.text,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (passwordError != null) {
+        setState(() => _errorKey = passwordError);
+        return;
+      }
     }
     final error = app.updateProfile(
       name: _name.text,
@@ -95,16 +110,6 @@ class _ProfilePageState extends State<ProfilePage> {
     if (error != null) {
       setState(() => _errorKey = error);
       return;
-    }
-    if (wantsPasswordChange) {
-      final passwordError = app.changePassword(
-        _currentPassword.text,
-        _newPassword.text,
-      );
-      if (passwordError != null) {
-        setState(() => _errorKey = passwordError);
-        return;
-      }
     }
     showSnack(context, s('profile.saved'));
     Navigator.of(context).pop();
@@ -126,37 +131,61 @@ class _ProfilePageState extends State<ProfilePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
-                  child: Avatar(size: 88, name: _name.text, colorIndex: _avatar),
+                  child: Avatar(size: 88, name: _name.text, animal: _avatar),
+                ),
+                const SizedBox(height: 6),
+                Center(
+                  child: Text(
+                    s(avatarAnimal(_avatar).labelKey),
+                    style: TextStyle(fontSize: 12, color: p.muted),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Center(
                   child: Text(
-                    s('profile.pickColor'),
+                    s('profile.pickAvatar'),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                   ),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 10,
                   children: [
-                    for (var i = 0; i < avatarColors.length; i++)
-                      GestureDetector(
-                        onTap: () => setState(() => _avatar = i),
-                        child: Container(
-                          width: 34,
-                          height: 34,
-                          margin: const EdgeInsets.symmetric(horizontal: 5),
-                          decoration: BoxDecoration(
-                            color: avatarColors[i],
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _avatar == i ? p.ink : Colors.transparent,
-                              width: 2,
+                    for (var i = 0; i < avatarAnimals.length; i++)
+                      Semantics(
+                        button: true,
+                        selected: _avatar == i,
+                        label: s(avatarAnimals[i].labelKey),
+                        child: GestureDetector(
+                          key: Key('avatar_$i'),
+                          onTap: () => setState(() => _avatar = i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            width: 52,
+                            height: 52,
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: _avatar == i ? p.ink : Colors.transparent,
+                                width: 2.5,
+                              ),
+                            ),
+                            child: Container(
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: avatarAnimals[i].color,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                avatarAnimals[i].icon,
+                                size: 22,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
-                          child: _avatar == i
-                              ? const Icon(AppIcons.check, size: 18, color: Colors.white)
-                              : null,
                         ),
                       ),
                   ],
@@ -179,7 +208,8 @@ class _ProfilePageState extends State<ProfilePage> {
                         key: const Key('profile_email'),
                         controller: _email,
                         label: s('auth.email'),
-                        keyboardType: TextInputType.emailAddress,
+                        readOnly: true,
+                        suffix: Icon(AppIcons.lock, size: 18, color: p.muted),
                         validator: (v) => (v == null || !AppState.isValidEmail(v))
                             ? s('err.emailInvalid')
                             : null,
@@ -201,6 +231,14 @@ class _ProfilePageState extends State<ProfilePage> {
                               ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    s('profile.emailLocked'),
+                    style: TextStyle(fontSize: 11.5, height: 1.5, color: p.muted),
                   ),
                 ),
                 GroupLabel(s('profile.passwordGroup')),
@@ -259,8 +297,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 PrimaryButton(
                   key: const Key('profile_save'),
                   icon: AppIcons.check,
-                  label: s('profile.save'),
-                  onTap: _save,
+                  label: _busy ? s('common.wait') : s('profile.save'),
+                  onTap: _busy ? null : _save,
                 ),
               ],
             ),

@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../widgets/widgets.dart';
 import 'achievements_page.dart';
 import 'breathing_page.dart';
+import 'breathing_tip.dart';
 import 'companion_sheet.dart';
 import 'mood_entry_sheet.dart';
 import 'notifications_page.dart';
@@ -142,6 +143,10 @@ class HomePage extends StatelessWidget {
             ],
           ),
         ),
+        if (isHardMood(todayEntry?.mood)) ...[
+          const SizedBox(height: 16),
+          BreathingTipCard(mood: todayEntry!.mood),
+        ],
         const SizedBox(height: 26),
         SectionHeading(
           eyebrow: s('home.weekEyebrow'),
@@ -291,13 +296,11 @@ class _CompanionCard extends StatelessWidget {
     final s = context.s;
     final p = context.pal;
     final settings = app.companion;
-    final large = settings.size == CompanionSize.large;
     final mood = entry?.mood;
-    final needsCalm = mood == MoodType.sad || mood == MoodType.angry;
 
     return SoftCard(
       key: const Key('home_companion'),
-      padding: EdgeInsets.all(large ? 16 : 12),
+      padding: const EdgeInsets.all(16),
       onTap: () => showCompanionSheet(context),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -305,7 +308,7 @@ class _CompanionCard extends StatelessWidget {
           CompanionAvatar(
             kind: settings.kind,
             mood: mood,
-            size: large ? 104 : 56,
+            size: 104,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -329,17 +332,6 @@ class _CompanionCard extends StatelessWidget {
                     style: const TextStyle(fontSize: 12.5, height: 1.5),
                   ),
                 ),
-                if (needsCalm)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () => pushPage<void>(context, const BreathingPage()),
-                      child: Text(
-                        s('breath.suggestAction'),
-                        style: TextStyle(color: p.accent, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),

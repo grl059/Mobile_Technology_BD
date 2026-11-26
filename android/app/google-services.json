@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "416219881111",
+    "project_id": "mindful-b241940022",
+    "storage_bucket": "mindful-b241940022.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:416219881111:android:684f1b6e5bd381cc56d3d2",
+        "android_client_info": {
+          "package_name": "com.example.mood_tracker_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCx5F_lV5lDllhMH_HcwyVlfIf26V1LaPg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

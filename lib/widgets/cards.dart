@@ -139,36 +139,32 @@ class SettingTile extends StatelessWidget {
   }
 }
 
+/// Хэрэглэгчийн аватар: сонгосон амьтны дүрс өнгөт тойрог дотор.
 class Avatar extends StatelessWidget {
-  const Avatar({required this.size, required this.name, this.colorIndex = 0, super.key});
+  const Avatar({required this.size, required this.name, this.animal = 0, super.key});
 
   final double size;
   final String name;
-  final int colorIndex;
+
+  /// [avatarAnimals] жагсаалтын индекс.
+  final int animal;
 
   @override
   Widget build(BuildContext context) {
-    final trimmed = name.trim();
-    final initial = trimmed.isEmpty
-        ? '?'
-        : String.fromCharCode(trimmed.runes.first).toUpperCase();
-    final color = avatarColors[colorIndex.abs() % avatarColors.length];
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white.withAlpha(204), width: 3),
-      ),
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: size * .38,
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
+    final a = avatarAnimal(animal);
+    return Semantics(
+      label: name.trim().isEmpty ? context.s(a.labelKey) : name.trim(),
+      image: true,
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: a.color,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withAlpha(204), width: 3),
         ),
+        child: Icon(a.icon, size: size * .5, color: Colors.white),
       ),
     );
   }

@@ -9,7 +9,6 @@ import 'help_page.dart';
 import 'language_page.dart';
 import 'notifications_page.dart';
 import 'profile_page.dart';
-import 'reminder_page.dart';
 import 'theme_page.dart';
 
 /// Тохиргоо: профайл, сануулга, сэдэв, хэл, тусламж, бүртгэл.
@@ -22,15 +21,6 @@ class SettingsPage extends StatelessWidget {
     final s = context.s;
     final p = context.pal;
     final user = app.user;
-    final reminder = app.reminder;
-    final time = '${reminder.hour.toString().padLeft(2, '0')}:00';
-
-    String reminderSubtitle() {
-      if (!reminder.enabled) return s('settings.off');
-      if (reminder.days.length >= 7) return s.f('settings.everyDay', {'time': time});
-      return s.f('settings.someDays', {'n': '${reminder.days.length}', 'time': time});
-    }
-
     final themeName =
         app.followSystem ? s('theme.system') : s('theme.${app.themeMode.name}');
 
@@ -86,18 +76,6 @@ class SettingsPage extends StatelessWidget {
         GroupLabel(s('settings.general')),
         SettingsCard(
           children: [
-            SettingTile(
-              icon: AppIcons.bell,
-              iconColor: const Color(0xFFB87955),
-              iconBackground: const Color(0xFFFAE7DB),
-              title: s('settings.notifications'),
-              subtitle: reminderSubtitle(),
-              trailing: SwitchPill(
-                value: reminder.enabled,
-                onChanged: (v) => app.setReminder(reminder.copyWith(enabled: v)),
-              ),
-              onTap: () => pushPage<void>(context, const ReminderPage()),
-            ),
             SettingTile(
               icon: AppIcons.palette,
               iconColor: const Color(0xFF77649A),

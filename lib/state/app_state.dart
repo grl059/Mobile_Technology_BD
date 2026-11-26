@@ -55,7 +55,7 @@ class AppState extends ChangeNotifier {
 
   // ---------------------------------------------------------------- Төлөв
 
-  AppThemeMode themeMode = AppThemeMode.nature;
+  AppThemeMode themeMode = AppThemeMode.pink;
   bool followSystem = false;
   String language = 'mn';
 
@@ -73,10 +73,6 @@ class AppState extends ChangeNotifier {
 
   /// Нээгдсэн тэмдгүүд: id -> нээгдсэн өдөр (`yyyy-MM-dd`).
   Map<String, String> _unlocked = {};
-
-  /// Дуусгасан амьсгалын дасгалын тоо ба нийт хугацаа (секунд).
-  int breathingSessions = 0;
-  int breathingSeconds = 0;
 
   /// Сонгосон найз ба түүний харагдах хэмжээ.
   CompanionSettings companion = const CompanionSettings();
@@ -155,8 +151,6 @@ class AppState extends ChangeNotifier {
   void _resetProgress() {
     challenge = null;
     _unlocked = {};
-    breathingSessions = 0;
-    breathingSeconds = 0;
   }
 
   void _loadProgress() {
@@ -168,11 +162,6 @@ class AppState extends ChangeNotifier {
         _unlocked[id] = value;
       }
     });
-    final breath = _readMap(_k('breath'));
-    final sessions = breath['sessions'];
-    final seconds = breath['seconds'];
-    if (sessions is int && sessions >= 0) breathingSessions = sessions;
-    if (seconds is int && seconds >= 0) breathingSeconds = seconds;
   }
 
   // ---------------------------------------------------------- Хадгалалт
@@ -213,13 +202,6 @@ class AppState extends ChangeNotifier {
 
   void _saveBadges() {
     _prefs.setString(_k('badges'), jsonEncode(_unlocked));
-  }
-
-  void _saveBreathing() {
-    _prefs.setString(
-      _k('breath'),
-      jsonEncode({'sessions': breathingSessions, 'seconds': breathingSeconds}),
-    );
   }
 
   void _saveReminder() {
@@ -377,7 +359,6 @@ class AppState extends ChangeNotifier {
   String? updateProfile({
     required String name,
     required String email,
-    required DateTime? birthday,
     required int avatar,
   }) {
     final u = user;
@@ -389,8 +370,6 @@ class AppState extends ChangeNotifier {
       u.copyWith(
         name: name.trim(),
         email: mail,
-        birthday: birthday,
-        clearBirthday: birthday == null,
         avatar: avatar,
       ),
     );
@@ -484,20 +463,18 @@ class AppState extends ChangeNotifier {
     _resetProgress();
     _prefs.remove(_k('challenge'));
     _prefs.remove(_k('badges'));
-    _prefs.remove(_k('breath'));
     _saveNotifications();
     _saveDismissed();
     refreshNotifications(notify: false);
     notifyListeners();
   }
 
-  // ------------------------------------------------- Амжилт, сорилт, амьсгал
+  // ----------------------------------------------------------- Амжилт, сорилт
 
   /// Бүх тэмдгийн одоогийн явц.
   List<AchievementStatus> get achievements => computeAchievements(
         entries: _entries.values,
         challengeLogged: challengeLogged,
-        breathingSessions: breathingSessions,
       );
 
   /// Нээгдсэн тэмдгийн тоо.
@@ -573,17 +550,6 @@ class AppState extends ChangeNotifier {
     challenge = null;
     _saveChallenge();
     notifyListeners();
-  }
-
-  /// Дууссан амьсгалын дасгалыг бүртгэнэ. Шинээр нээгдсэн тэмдгүүдийг буцаана.
-  List<String> recordBreathing(int seconds) {
-    if (user == null) return const [];
-    breathingSessions++;
-    breathingSeconds += seconds < 0 ? 0 : seconds;
-    _saveBreathing();
-    final fresh = _syncAchievements();
-    notifyListeners();
-    return fresh;
   }
 
   /// Найзын дүр, хэмжээг хадгална.

@@ -5,7 +5,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/widgets.dart';
 
-/// Профайл засах: нэр, төрсөн өдөр, амьтны аватар, нууц үг солих.
+/// Профайл засах: нэр, амьтны аватар, нууц үг солих.
 /// И-мэйл нь Firebase-ийн бүртгэлтэй холбоотой тул энд солигдохгүй.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -18,11 +18,9 @@ class _ProfilePageState extends State<ProfilePage> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
   late final TextEditingController _email;
-  late final TextEditingController _birthdayText;
   final _currentPassword = TextEditingController();
   final _newPassword = TextEditingController();
 
-  DateTime? _birthday;
   int _avatar = 0;
   bool _busy = false;
   String? _errorKey;
@@ -36,45 +34,16 @@ class _ProfilePageState extends State<ProfilePage> {
       if (mounted) setState(() {});
     });
     _email = TextEditingController(text: user?.email ?? '');
-    _birthday = user?.birthday;
     _avatar = user?.avatar ?? 0;
-    _birthdayText = TextEditingController();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncBirthdayText();
   }
 
   @override
   void dispose() {
     _name.dispose();
     _email.dispose();
-    _birthdayText.dispose();
     _currentPassword.dispose();
     _newPassword.dispose();
     super.dispose();
-  }
-
-  void _syncBirthdayText() {
-    final b = _birthday;
-    _birthdayText.text = b == null ? '' : context.s.ymd(b);
-  }
-
-  Future<void> _pickBirthday() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _birthday ?? DateTime(now.year - 25, now.month, now.day),
-      firstDate: DateTime(1900),
-      lastDate: now,
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _birthday = picked;
-      _syncBirthdayText();
-    });
   }
 
   Future<void> _save() async {
@@ -104,7 +73,6 @@ class _ProfilePageState extends State<ProfilePage> {
     final error = app.updateProfile(
       name: _name.text,
       email: _email.text,
-      birthday: _birthday,
       avatar: _avatar,
     );
     if (error != null) {
@@ -202,22 +170,6 @@ class _ProfilePageState extends State<ProfilePage> {
                         validator: (v) => (v == null || !AppState.isValidEmail(v))
                             ? s('err.emailInvalid')
                             : null,
-                      ),
-                      Divider(height: 1, color: p.line),
-                      ProfileField(
-                        controller: _birthdayText,
-                        label: s('profile.birthday'),
-                        readOnly: true,
-                        onTap: _pickBirthday,
-                        suffix: _birthday == null
-                            ? Icon(AppIcons.calendarBlank, size: 18, color: p.muted)
-                            : IconButton(
-                                icon: Icon(AppIcons.close, size: 18, color: p.muted),
-                                onPressed: () => setState(() {
-                                  _birthday = null;
-                                  _syncBirthdayText();
-                                }),
-                              ),
                       ),
                     ],
                   ),

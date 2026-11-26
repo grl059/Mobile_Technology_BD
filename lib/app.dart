@@ -20,9 +20,9 @@ class MindfulApp extends StatelessWidget {
         builder: (context) {
           final app = AppScope.of(context);
           // Системийн сэдвийг дагах үед гэрэл талдаа сонгосон загвараа (эсвэл
-          // байгалийн загвар), харанхуй талдаа бараан загварыг ашиглана.
+          // baby pink загвар), харанхуй талдаа бараан загварыг ашиглана.
           final lightMode = app.themeMode == AppThemeMode.dark
-              ? AppThemeMode.nature
+              ? AppThemeMode.pink
               : app.themeMode;
           final ThemeMode materialMode = app.followSystem
               ? ThemeMode.system

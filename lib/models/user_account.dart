@@ -1,5 +1,3 @@
-import '../core/dates.dart';
-
 /// Төхөөрөмж дээр хадгалагдах хэрэглэгчийн бүртгэл.
 class UserAccount {
   const UserAccount({
@@ -8,7 +6,6 @@ class UserAccount {
     required this.email,
     required this.salt,
     required this.hash,
-    this.birthday,
     this.avatar = 0,
   });
 
@@ -17,7 +14,6 @@ class UserAccount {
   final String email;
   final String salt;
   final String hash;
-  final DateTime? birthday;
   final int avatar;
 
   String get firstName {
@@ -30,8 +26,6 @@ class UserAccount {
     String? email,
     String? salt,
     String? hash,
-    DateTime? birthday,
-    bool clearBirthday = false,
     int? avatar,
   }) {
     return UserAccount(
@@ -40,7 +34,6 @@ class UserAccount {
       email: email ?? this.email,
       salt: salt ?? this.salt,
       hash: hash ?? this.hash,
-      birthday: clearBirthday ? null : (birthday ?? this.birthday),
       avatar: avatar ?? this.avatar,
     );
   }
@@ -51,7 +44,6 @@ class UserAccount {
         'email': email,
         'salt': salt,
         'hash': hash,
-        'birthday': birthday == null ? null : dateKey(birthday!),
         'avatar': avatar,
       };
 
@@ -69,14 +61,12 @@ class UserAccount {
       return null;
     }
     final avatar = json['avatar'];
-    final rawBirthday = json['birthday'];
     return UserAccount(
       id: id,
       name: name,
       email: email,
       salt: salt,
       hash: hash,
-      birthday: parseDateKey(rawBirthday is String ? rawBirthday : null),
       avatar: avatar is int ? avatar : 0,
     );
   }

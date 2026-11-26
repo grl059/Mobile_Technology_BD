@@ -4,16 +4,10 @@ import '../core/core.dart';
 import '../models/models.dart';
 import '../widgets/widgets.dart';
 import 'achievements_page.dart';
-import 'breathing_page.dart';
 import 'breathing_tip.dart';
 import 'companion_sheet.dart';
 import 'mood_entry_sheet.dart';
 import 'notifications_page.dart';
-
-const int _quoteCount = 7;
-
-/// Дарааллын (streak) галын өнгө.
-const Color _flameColor = Color(0xFFE98A45);
 
 /// Нүүр хуудас: өнөөдрийн мэдрэмж, долоо хоногийн тойм, өдрийн сануулга.
 class HomePage extends StatelessWidget {
@@ -33,7 +27,8 @@ class HomePage extends StatelessWidget {
     final weekStart = startOfWeek(today);
     final streak = app.streak;
     final name = app.user?.firstName ?? '';
-    final quoteIndex = daysBetween(DateTime(today.year, 1, 1), today) % _quoteCount;
+    // 7 хоногийн өдөр бүр өөр сануулга: Даваа = 0 ... Ням = 6.
+    final quoteIndex = today.weekday - 1;
 
     return ScreenPage(
       children: [
@@ -90,33 +85,6 @@ class HomePage extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  s('home.recorded'),
-                  style: TextStyle(fontSize: 14, height: 1.55, color: p.mintInk),
-                ),
-              ],
-              if (streak > 0) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Pulse(
-                      value: streak,
-                      child: const Icon(AppIcons.flame, size: 15, color: _flameColor),
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        s.f('home.streak', {'n': '$streak'}),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: p.mintInk,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ],
               const SizedBox(height: 20),
               FilledButton.icon(
@@ -167,33 +135,16 @@ class HomePage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: _QuickCard(
-                key: const Key('home_achievements'),
-                icon: AppIcons.medal,
-                color: const Color(0xFFD39B2C),
-                title: s('home.achievements'),
-                subtitle: s.f('home.achievementsSub', {
-                  'n': '${app.unlockedCount}',
-                  'total': '${app.achievements.length}',
-                }),
-                onTap: () => pushPage<void>(context, const AchievementsPage()),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _QuickCard(
-                key: const Key('home_breathing'),
-                icon: AppIcons.wind,
-                color: p.accent,
-                title: s('home.breathing'),
-                subtitle: s('home.breathingSub'),
-                onTap: () => pushPage<void>(context, const BreathingPage()),
-              ),
-            ),
-          ],
+        _QuickCard(
+          key: const Key('home_achievements'),
+          icon: AppIcons.medal,
+          color: const Color(0xFFD39B2C),
+          title: s('home.achievements'),
+          subtitle: s.f('home.achievementsSub', {
+            'n': '${app.unlockedCount}',
+            'total': '${app.achievements.length}',
+          }),
+          onTap: () => pushPage<void>(context, const AchievementsPage()),
         ),
         if (todayEntry != null &&
             (todayEntry.note.isNotEmpty || todayEntry.tags.isNotEmpty)) ...[
@@ -341,7 +292,7 @@ class _CompanionCard extends StatelessWidget {
   }
 }
 
-/// Нүүр хуудасны богино холбоос карт (амжилт, амьсгал).
+/// Нүүр хуудасны богино холбоос карт (амжилт).
 class _QuickCard extends StatelessWidget {
   const _QuickCard({
     required this.icon,

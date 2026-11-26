@@ -63,20 +63,6 @@ void main() {
       expect(state.isLoggedIn, isFalse);
     });
 
-    test('нууц үг сэргээж, солино', () async {
-      final state = await registeredState();
-      state.logout();
-      expect(state.resetPassword('nobody@email.com', 'newpass1'), 'err.noAccount');
-      expect(state.resetPassword('nomin@email.com', 'newpass1'), isNull);
-      expect(state.login('nomin@email.com', 'secret1'), 'err.wrongPassword');
-      expect(state.login('nomin@email.com', 'newpass1'), isNull);
-
-      expect(state.changePassword('bad', 'third123'), 'err.wrongPassword');
-      expect(state.changePassword('newpass1', 'third123'), isNull);
-      state.logout();
-      expect(state.login('nomin@email.com', 'third123'), isNull);
-    });
-
     test('профайл шинэчилж, и-мэйл давхцахыг шалгана', () async {
       final state = await registeredState();
       state.logout();
@@ -85,7 +71,6 @@ void main() {
       final taken = state.updateProfile(
         name: 'Хоёр',
         email: 'nomin@email.com',
-        birthday: null,
         avatar: 1,
       );
       expect(taken, 'err.emailTaken');
@@ -93,13 +78,11 @@ void main() {
       final ok = state.updateProfile(
         name: 'Хоёр Шинэ',
         email: 'two@email.com',
-        birthday: DateTime(1999, 1, 2),
         avatar: 3,
       );
       expect(ok, isNull);
       expect(state.user!.name, 'Хоёр Шинэ');
       expect(state.user!.avatar, 3);
-      expect(dateKey(state.user!.birthday!), '1999-01-02');
     });
 
     test('хэрэглэгч бүрийн өгөгдөл тусдаа хадгалагдана', () async {
@@ -258,7 +241,6 @@ void main() {
       final list = computeAchievements(
         entries: entries,
         challengeLogged: 4,
-        breathingSessions: 2,
       );
       expect(list.map((a) => a.id).toList(), achievementIds);
       AchievementStatus byId(String id) => list.firstWhere((a) => a.id == id);
@@ -270,7 +252,6 @@ void main() {
       expect(byId('notes10').progress, 1);
       expect(byId('moods5').progress, 2);
       expect(byId('tags6').progress, 2);
-      expect(byId('breath5').progress, 2);
       expect(byId('challenge30').progress, 4);
     });
 
@@ -323,7 +304,7 @@ void main() {
       expect(reloaded.isUnlocked('first'), isTrue);
     });
 
-    test('clearAllData тэмдэг, сорилт, амьсгалыг арилгана', () async {
+    test('clearAllData тэмдэг, сорилтыг арилгана', () async {
       final state = await registeredState();
       state.saveEntry(
         date: DateTime.now(),
@@ -332,17 +313,14 @@ void main() {
         tags: const [],
       );
       state.startChallenge();
-      state.recordBreathing(60);
       state.clearAllData();
 
       expect(state.unlockedCount, 0);
       expect(state.challenge, isNull);
-      expect(state.breathingSessions, 0);
 
       final reloaded = await AppState.load();
       expect(reloaded.unlockedCount, 0);
       expect(reloaded.challenge, isNull);
-      expect(reloaded.breathingSessions, 0);
     });
   });
 
@@ -404,44 +382,11 @@ void main() {
     });
   });
 
-  group('Амьсгалын дасгал', () {
-    test('recordBreathing тоолж, 5 удаад тэмдэг нээнэ', () async {
-      final state = await registeredState();
-      for (var i = 0; i < 4; i++) {
-        expect(state.recordBreathing(60), isEmpty);
-      }
-      expect(state.recordBreathing(60), ['breath5']);
-      expect(state.breathingSessions, 5);
-      expect(state.breathingSeconds, 300);
-
-      final reloaded = await AppState.load();
-      expect(reloaded.breathingSessions, 5);
-      expect(reloaded.isUnlocked('breath5'), isTrue);
-    });
-
-    test('урт гаргалтын (4-6) үе шат, хэмжээ', () {
-      const t = relaxBreathing;
-      expect(t.cycleSeconds, 10);
-      expect(t.cyclesFor(1), 6);
-      expect(t.stepIndexAt(0), 0);
-      expect(t.stepIndexAt(3.9), 0);
-      expect(t.stepIndexAt(4), 1);
-      expect(t.stepIndexAt(9.99), 1);
-      expect(t.stepRemainingAt(1), closeTo(3, 1e-9));
-      expect(t.scaleAt(0), closeTo(.55, 1e-9));
-      expect(t.scaleAt(2), closeTo(.775, 1e-9));
-      expect(t.scaleAt(4), closeTo(1, 1e-9));
-      expect(t.scaleAt(10), closeTo(.55, 1e-9));
-    });
-
-    test('дөрвөлжин (4-4-4-4) ба 4-7-8', () {
-      const box = boxBreathing;
-      expect(box.cycleSeconds, 16);
-      expect(box.stepIndexAt(12), 3);
-      expect(box.scaleAt(6), 1);
-      expect(box.scaleAt(14), closeTo(.55, 1e-9));
-      expect(calmBreathing.cycleSeconds, 19);
-      expect(calmBreathing.cyclesFor(3), 10);
+  group('Амьсгалын зөвлөмж', () {
+    test('аргуудын үе шат', () {
+      expect(relaxBreathing.steps.map((e) => e.seconds), [4, 6]);
+      expect(boxBreathing.steps.length, 4);
+      expect(boxBreathing.pattern, '4-4-4-4');
     });
   });
 
@@ -470,12 +415,8 @@ void main() {
         expect(kStrings.containsKey('ach.$id.d'), isTrue, reason: id);
         expect(mn('ach.$id'), isNot('ach.$id'));
       }
-      for (final t in breathTechniques) {
+      for (final t in [relaxBreathing, boxBreathing]) {
         expect(kStrings.containsKey(t.titleKey), isTrue, reason: t.id);
-        expect(kStrings.containsKey(t.descKey), isTrue, reason: t.id);
-        for (final step in t.steps) {
-          expect(kStrings.containsKey('breath.phase.${step.phase.name}'), isTrue);
-        }
       }
       expect(kStrings.containsKey('notif.badge.title'), isTrue);
       expect(kStrings.containsKey('notif.badge.body'), isTrue);

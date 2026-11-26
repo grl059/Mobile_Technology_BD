@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/core.dart';
 import '../widgets/widgets.dart';
 
-/// Сэдэв сонгох: гэрэлтэй, бараан, байгалийн + төхөөрөмжийн сэдвийг дагах.
+/// Сэдэв сонгох: гэрэлтэй, бараан, baby pink + төхөөрөмжийн сэдвийг дагах.
 class ThemePage extends StatelessWidget {
   const ThemePage({super.key});
 
@@ -41,7 +41,7 @@ class ThemePage extends StatelessWidget {
               const SizedBox(width: 8),
               choice(AppThemeMode.dark, AppIcons.moon),
               const SizedBox(width: 8),
-              choice(AppThemeMode.nature, AppIcons.leaf),
+              choice(AppThemeMode.pink, AppIcons.lotus),
             ],
           ),
           GroupLabel(s('theme.colorGroup')),

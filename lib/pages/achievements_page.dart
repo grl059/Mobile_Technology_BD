@@ -416,7 +416,6 @@ class _BadgeMedal extends StatelessWidget {
     'notes10': (AppIcons.notePencil, Color(0xFFB9894E)),
     'moods5': (AppIcons.rainbow, Color(0xFFE0709A)),
     'tags6': (AppIcons.tag, Color(0xFF8A9A3C)),
-    'breath5': (AppIcons.wind, Color(0xFF4AA6C4)),
     'challenge30': (AppIcons.target, Color(0xFFD9604A)),
   };
 

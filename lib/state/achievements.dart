@@ -37,7 +37,6 @@ const List<String> achievementIds = [
   'notes10',
   'moods5',
   'tags6',
-  'breath5',
   'challenge30',
 ];
 
@@ -62,11 +61,9 @@ int longestStreak(Iterable<MoodEntry> entries) {
 /// Бүх тэмдгийн явцыг тооцоолно. Цэвэр функц тул тестлэхэд хялбар.
 ///
 /// [challengeLogged] - 30 өдрийн сорилтод одоогоор тэмдэглэсэн өдрийн тоо,
-/// [breathingSessions] - дуусгасан амьсгалын дасгалын тоо.
 List<AchievementStatus> computeAchievements({
   required Iterable<MoodEntry> entries,
   required int challengeLogged,
-  required int breathingSessions,
 }) {
   final list = entries.toList();
   final total = list.length;
@@ -98,7 +95,6 @@ List<AchievementStatus> computeAchievements({
     make('notes10', withNotes, 10),
     make('moods5', moods, 5),
     make('tags6', tags.length, moodTags.length),
-    make('breath5', breathingSessions, 5),
     make('challenge30', challengeLogged, Challenge.length),
   ];
 }

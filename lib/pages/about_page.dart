@@ -4,7 +4,7 @@ import '../core/core.dart';
 import '../widgets/widgets.dart';
 import 'legal_page.dart';
 
-/// Аппын тухай: хувилбар, зорилго, нөхцөл, нууцлал, лиценз.
+/// Аппын тухай: хувилбар, зорилго, нөхцөл, нууцлал.
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
 
@@ -94,14 +94,6 @@ class AboutPage extends StatelessWidget {
                 onTap: () => pushPage<void>(
                   context,
                   const LegalPage(kind: LegalKind.privacy),
-                ),
-              ),
-              SettingTile(
-                title: s('about.licenses'),
-                onTap: () => showLicensePage(
-                  context: context,
-                  applicationName: 'Mindful',
-                  applicationVersion: version,
                 ),
               ),
             ],

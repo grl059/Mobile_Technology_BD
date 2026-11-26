@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-enum AppThemeMode { light, dark, nature }
+enum AppThemeMode { light, dark, pink }
 
 /// Аппын бүх өнгийг нэг дор хадгалдаг тема өргөтгөл.
 /// Widget бүр `context.pal`-аар дамжуулан өнгөө авна.
@@ -54,24 +54,24 @@ class AppPalette extends ThemeExtension<AppPalette> {
   }
 }
 
-const AppPalette _nature = AppPalette(
-  canvas: Color(0xFFE9EFEB),
-  page: Color(0xFFF8FAF7),
+const AppPalette _pink = AppPalette(
+  canvas: Color(0xFFFBE6EE),
+  page: Color(0xFFFFF7F9),
   card: Color(0xFFFFFFFF),
-  ink: Color(0xFF24332E),
-  muted: Color(0xFF82928B),
-  mint: Color(0xFFCFDFD6),
-  mintInk: Color(0xFF5E7169),
-  forest: Color(0xFF2D463C),
+  ink: Color(0xFF3B2A32),
+  muted: Color(0xFF9A8790),
+  mint: Color(0xFFFAD9E5),
+  mintInk: Color(0xFF8A5A6B),
+  forest: Color(0xFFC4577E),
   onForest: Color(0xFFFFFFFF),
-  accent: Color(0xFF5F8E79),
-  soft: Color(0xFFEDF1EE),
-  line: Color(0xFFE1E7E3),
-  highlight: Color(0xFFE1EEE7),
-  warm: Color(0xFFF3E9DE),
-  warmInk: Color(0xFF615B54),
-  insight: Color(0xFF303F53),
-  shadow: Color(0x0F394B44),
+  accent: Color(0xFFD9698F),
+  soft: Color(0xFFFDEEF3),
+  line: Color(0xFFF4DCE5),
+  highlight: Color(0xFFFCE3EC),
+  warm: Color(0xFFFBE9E1),
+  warmInk: Color(0xFF6B5A55),
+  insight: Color(0xFF4A3342),
+  shadow: Color(0x0F7A3A55),
 );
 
 const AppPalette _light = AppPalette(
@@ -120,8 +120,8 @@ AppPalette paletteFor(AppThemeMode mode) {
       return _light;
     case AppThemeMode.dark:
       return _dark;
-    case AppThemeMode.nature:
-      return _nature;
+    case AppThemeMode.pink:
+      return _pink;
   }
 }
 

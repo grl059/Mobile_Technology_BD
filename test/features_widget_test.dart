@@ -15,15 +15,6 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// Амьсгалын анимаци ажиллаж байхад pumpAndSettle дуусахгүй тул
-/// тогтсон хугацаагаар pump хийнэ.
-Future<void> tapAndPump(WidgetTester tester, Finder finder, Duration d) async {
-  await tester.ensureVisible(finder);
-  await tester.pump();
-  await tester.tap(finder);
-  await tester.pump(d);
-}
-
 Future<AppState> startRegistered(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1080, 2800);
   tester.view.devicePixelRatio = 2.75;
@@ -79,36 +70,16 @@ void main() {
     expect(state.notifications.any((n) => n.type == 'badge'), isTrue);
   });
 
-  testWidgets('амьсгалын дасгал: эхлүүлж, түр зогсоож, дуусгана', (tester) async {
+  testWidgets('сөрөг мэдрэмж хадгалахад амьсгалын зөвлөмж гарна', (tester) async {
     await startRegistered(tester);
 
-    await tapVisible(tester, find.byKey(const Key('home_breathing')));
-    expect(find.byKey(const Key('breath_start')), findsOneWidget);
+    await tapVisible(tester, find.byKey(const Key('home_add_mood')));
+    await tapVisible(tester, find.text(mn('mood.sad')));
+    await tapVisible(tester, find.byKey(const Key('mood_save')));
 
-    await tapAndPump(
-      tester,
-      find.byKey(const Key('breath_start')),
-      const Duration(seconds: 1),
-    );
-    expect(find.byKey(const Key('breath_pause')), findsOneWidget);
-    expect(find.text(mn('breath.phase.inhale')), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 4));
-    expect(find.text(mn('breath.phase.exhale')), findsOneWidget);
-
-    await tapAndPump(
-      tester,
-      find.byKey(const Key('breath_pause')),
-      const Duration(milliseconds: 100),
-    );
-    expect(find.text(mn('breath.paused')), findsOneWidget);
-
-    await tapAndPump(
-      tester,
-      find.byKey(const Key('breath_stop')),
-      const Duration(milliseconds: 100),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('breath_start')), findsOneWidget);
+    expect(find.byKey(const Key('tip_later')), findsOneWidget);
+    await tapVisible(tester, find.byKey(const Key('tip_later')));
+    expect(find.byKey(const Key('home_breathing_tip')), findsOneWidget);
+    expect(find.byKey(const Key('home_breathing')), findsNothing);
   });
 }

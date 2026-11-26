@@ -4,7 +4,6 @@ import '../core/core.dart';
 import '../models/models.dart';
 import '../state/breathing.dart';
 import '../widgets/widgets.dart';
-import 'breathing_page.dart';
 
 /// Сөрөг мэдрэмж (гунигтай, ууртай) мөн эсэх.
 bool isHardMood(MoodType? mood) =>
@@ -145,25 +144,9 @@ class BreathingTipSheet extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               PrimaryButton(
-                key: const Key('tip_start'),
-                icon: AppIcons.playFill,
-                label: s('tip.start'),
-                onTap: () {
-                  final navigator = Navigator.of(context);
-                  navigator.pop();
-                  navigator.push(BreathingPage.route(initial: tech));
-                },
-              ),
-              const SizedBox(height: 4),
-              Center(
-                child: TextButton(
-                  key: const Key('tip_later'),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    s('tip.later'),
-                    style: TextStyle(color: p.muted, fontWeight: FontWeight.w600),
-                  ),
-                ),
+                key: const Key('tip_later'),
+                label: s('tip.later'),
+                onTap: () => Navigator.of(context).pop(),
               ),
             ],
           ),
@@ -263,16 +246,6 @@ class BreathingTipCard extends StatelessWidget {
                 child: Text(
                   s('tip.read'),
                   style: TextStyle(color: p.ink, fontWeight: FontWeight.w600),
-                ),
-              ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: () =>
-                    Navigator.of(context).push(BreathingPage.route(initial: tech)),
-                icon: Icon(AppIcons.playFill, size: 16, color: p.accent),
-                label: Text(
-                  s('tip.start'),
-                  style: TextStyle(color: p.accent, fontWeight: FontWeight.w700),
                 ),
               ),
             ],

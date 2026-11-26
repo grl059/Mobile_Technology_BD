@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/core.dart';
+import 'animal_avatar.dart';
 
 /// Зөөлөн сүүдэртэй карт. `color` өгвөл сүүдэргүй, өнгөт карт болно.
 class SoftCard extends StatelessWidget {
@@ -139,7 +140,7 @@ class SettingTile extends StatelessWidget {
   }
 }
 
-/// Хэрэглэгчийн аватар: сонгосон амьтны дүрс өнгөт тойрог дотор.
+/// Хэрэглэгчийн аватар: сонгосон амьтны зурсан нүүр, цагаан хүрээтэй.
 class Avatar extends StatelessWidget {
   const Avatar({required this.size, required this.name, this.animal = 0, super.key});
 
@@ -158,13 +159,15 @@ class Avatar extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
-        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: a.color,
+          color: a.background,
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withAlpha(204), width: 3),
+          border: Border.all(color: Colors.white.withAlpha(230), width: 3),
+          boxShadow: const [
+            BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 3)),
+          ],
         ),
-        child: Icon(a.icon, size: size * .5, color: Colors.white),
+        child: AnimalAvatar(animal: a, size: size),
       ),
     );
   }

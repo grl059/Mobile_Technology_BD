@@ -150,8 +150,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 10),
                 Wrap(
                   alignment: WrapAlignment.center,
-                  spacing: 10,
-                  runSpacing: 10,
+                  spacing: 12,
+                  runSpacing: 12,
                   children: [
                     for (var i = 0; i < avatarAnimals.length; i++)
                       Semantics(
@@ -163,8 +163,8 @@ class _ProfilePageState extends State<ProfilePage> {
                           onTap: () => setState(() => _avatar = i),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 160),
-                            width: 52,
-                            height: 52,
+                            width: 62,
+                            height: 62,
                             padding: const EdgeInsets.all(3),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
@@ -173,18 +173,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                 width: 2.5,
                               ),
                             ),
-                            child: Container(
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: avatarAnimals[i].color,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                avatarAnimals[i].icon,
-                                size: 22,
-                                color: Colors.white,
-                              ),
-                            ),
+                            child: AnimalAvatar(animal: avatarAnimals[i], size: 51),
                           ),
                         ),
                       ),

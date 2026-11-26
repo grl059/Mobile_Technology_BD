@@ -193,7 +193,7 @@ const Map<String, List<String>> kStrings = {
   'avatar.fish': ['Загас', 'Fish'],
   'avatar.butterfly': ['Эрвээхэй', 'Butterfly'],
   'avatar.horse': ['Морь', 'Horse'],
-  'avatar.cow': ['Үнээ', 'Cow'],
+  'avatar.cow': ['Үхэр', 'Cow'],
   'profile.birthday': ['Төрсөн өдөр', 'Birthday'],
   'profile.passwordGroup': ['НУУЦ ҮГ СОЛИХ', 'CHANGE PASSWORD'],
   'profile.currentPassword': ['Одоогийн нууц үг', 'Current password'],

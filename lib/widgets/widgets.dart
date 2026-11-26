@@ -1,3 +1,4 @@
+export 'animal_avatar.dart';
 export 'buttons.dart';
 export 'cards.dart';
 export 'charts.dart';

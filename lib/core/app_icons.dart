@@ -92,14 +92,4 @@ abstract final class AppIcons {
   static const IconData notePencil = IconData(0xe34c, fontFamily: _fill);
   static const IconData rainbow = IconData(0xe598, fontFamily: _fill);
   static const IconData tag = IconData(0xe478, fontFamily: _fill);
-
-  // Профайлын аватар (амьтад)
-  static const IconData cat = IconData(0xe748, fontFamily: _fill);
-  static const IconData dog = IconData(0xe74a, fontFamily: _fill);
-  static const IconData rabbit = IconData(0xeac2, fontFamily: _fill);
-  static const IconData bird = IconData(0xe72c, fontFamily: _fill);
-  static const IconData fish = IconData(0xe728, fontFamily: _fill);
-  static const IconData butterfly = IconData(0xea6e, fontFamily: _fill);
-  static const IconData horse = IconData(0xe2b0, fontFamily: _fill);
-  static const IconData cow = IconData(0xeabe, fontFamily: _fill);
 }

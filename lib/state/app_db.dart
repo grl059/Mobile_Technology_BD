@@ -3,7 +3,21 @@ import 'dart:convert';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-class AppDb {
+/// Төхөөрөмж дээрх хадгалалт. AppState зөвхөн энэ интерфэйсийг мэддэг тул
+/// тестэд санах ойн (in-memory) хувилбар өгч болно.
+abstract class LocalStore {
+  Future<List<Map<String, dynamic>>> loadAccounts();
+  Future<void> saveAccounts(List<Map<String, dynamic>> accounts);
+
+  /// userId -> тэмдэглэлүүдийн json жагсаалт.
+  Future<Map<String, List<Map<String, dynamic>>>> loadAllEntries();
+  Future<void> upsertEntry(String userId, String date, Map<String, dynamic> json);
+  Future<void> deleteEntry(String userId, String date);
+  Future<void> deleteAllEntries(String userId);
+}
+
+/// SQLite (`mindful.db`): `accounts` ба `entries` хүснэгт.
+class AppDb implements LocalStore {
   AppDb._(this._db);
   final Database _db;
 
@@ -33,6 +47,7 @@ class AppDb {
   }
 
   // ---- accounts
+  @override
   Future<List<Map<String, dynamic>>> loadAccounts() async {
     final rows = await _db.query('accounts');
     return rows
@@ -40,6 +55,7 @@ class AppDb {
         .toList();
   }
 
+  @override
   Future<void> saveAccounts(List<Map<String, dynamic>> accounts) async {
     final batch = _db.batch();
     for (final a in accounts) {
@@ -53,7 +69,7 @@ class AppDb {
   }
 
   // ---- entries
-  /// userId -> (date -> json)
+  @override
   Future<Map<String, List<Map<String, dynamic>>>> loadAllEntries() async {
     final rows = await _db.query('entries');
     final out = <String, List<Map<String, dynamic>>>{};
@@ -65,6 +81,7 @@ class AppDb {
     return out;
   }
 
+  @override
   Future<void> upsertEntry(
       String userId, String date, Map<String, dynamic> json) {
     return _db.insert(
@@ -74,14 +91,14 @@ class AppDb {
     );
   }
 
+  @override
   Future<void> deleteEntry(String userId, String date) => _db.delete(
         'entries',
         where: 'user_id = ? AND date = ?',
         whereArgs: [userId, date],
       );
 
+  @override
   Future<void> deleteAllEntries(String userId) =>
       _db.delete('entries', where: 'user_id = ?', whereArgs: [userId]);
-
-  Future<List<Map<String, Object?>>> rows(String table) => _db.query(table);
 }

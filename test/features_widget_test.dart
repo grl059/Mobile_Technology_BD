@@ -6,6 +6,8 @@ import 'package:mood_tracker/models/models.dart';
 import 'package:mood_tracker/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fakes.dart';
+
 const S mn = S('mn');
 
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
@@ -21,7 +23,13 @@ Future<AppState> startRegistered(WidgetTester tester) async {
   addTearDown(tester.view.reset);
 
   SharedPreferences.setMockInitialValues(<String, Object>{});
-  final state = (await tester.runAsync(AppState.load))!;
+  final state = (await tester.runAsync(
+    () => AppState.load(
+      auth: FakeAuthBackend(),
+      store: MemoryStore(),
+      cloud: FakeCloudStore(),
+    ),
+  ))!;
   await tester.pumpWidget(MindfulApp(state: state));
   await tester.pumpAndSettle();
 

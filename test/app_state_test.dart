@@ -10,14 +10,30 @@ import 'package:mood_tracker/state/breathing.dart';
 import 'package:mood_tracker/state/stats.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fakes.dart';
+
+late FakeAuthBackend auth;
+late MemoryStore store;
+late FakeCloudStore cloud;
+
+/// Ижил "төхөөрөмж" (store), Firebase (auth, cloud)-аар аппыг дахин ачаална.
+Future<AppState> loadState() =>
+    AppState.load(auth: auth, store: store, cloud: cloud);
+
+/// Үүлэн рүү илгээх зэрэг хүлээгдээгүй ажлуудыг дуусгана.
+Future<void> settle() => Future<void>.delayed(Duration.zero);
+
 Future<AppState> freshState() async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
-  return AppState.load();
+  auth = FakeAuthBackend();
+  store = MemoryStore();
+  cloud = FakeCloudStore();
+  return loadState();
 }
 
 Future<AppState> registeredState() async {
   final state = await freshState();
-  final error = state.register(
+  final error = await state.register(
     name: 'Номин Эрдэнэ',
     email: 'nomin@email.com',
     password: 'secret1',
@@ -32,7 +48,7 @@ void main() {
       final state = await freshState();
       expect(state.isLoggedIn, isFalse);
 
-      final error = state.register(
+      final error = await state.register(
         name: 'Номин Эрдэнэ',
         email: ' Nomin@Email.com ',
         password: 'secret1',
@@ -45,16 +61,16 @@ void main() {
       state.logout();
       expect(state.isLoggedIn, isFalse);
 
-      expect(state.login('nomin@email.com', 'wrong'), 'err.wrongPassword');
-      expect(state.login('nobody@email.com', 'secret1'), 'err.noAccount');
-      expect(state.login('NOMIN@email.com', 'secret1'), isNull);
+      expect(await state.login('nomin@email.com', 'wrong'), 'err.wrongPassword');
+      expect(await state.login('nobody@email.com', 'secret1'), 'err.noAccount');
+      expect(await state.login('NOMIN@email.com', 'secret1'), isNull);
       expect(state.isLoggedIn, isTrue);
     });
 
     test('давхар и-мэйлээр бүртгүүлэхийг хориглоно', () async {
       final state = await registeredState();
       state.logout();
-      final error = state.register(
+      final error = await state.register(
         name: 'Өөр хүн',
         email: 'nomin@email.com',
         password: 'another1',
@@ -66,7 +82,7 @@ void main() {
     test('профайл шинэчилж, и-мэйл давхцахыг шалгана', () async {
       final state = await registeredState();
       state.logout();
-      state.register(name: 'Хоёр', email: 'two@email.com', password: 'secret2');
+      await state.register(name: 'Хоёр', email: 'two@email.com', password: 'secret2');
 
       final taken = state.updateProfile(
         name: 'Хоёр',
@@ -92,11 +108,11 @@ void main() {
       expect(state.allEntries.length, 1);
 
       state.logout();
-      state.register(name: 'Хоёр', email: 'two@email.com', password: 'secret2');
+      await state.register(name: 'Хоёр', email: 'two@email.com', password: 'secret2');
       expect(state.allEntries, isEmpty);
 
       state.logout();
-      state.login('nomin@email.com', 'secret1');
+      await state.login('nomin@email.com', 'secret1');
       expect(state.allEntries.length, 1);
     });
   });
@@ -128,7 +144,7 @@ void main() {
       expect(state.entryFor(today)!.note, 'Сайхан өдөр');
       expect(state.streak, 2);
 
-      final reloaded = await AppState.load();
+      final reloaded = await loadState();
       expect(reloaded.isLoggedIn, isTrue);
       expect(reloaded.allEntries.length, 3);
       expect(reloaded.entryFor(today)!.mood, MoodType.happy);
@@ -211,7 +227,7 @@ void main() {
       state.setFollowSystem(true);
       state.setReminder(const ReminderSettings(enabled: false, hour: 8, days: {0, 2}));
 
-      final reloaded = await AppState.load();
+      final reloaded = await loadState();
       expect(reloaded.language, 'en');
       expect(reloaded.themeMode, AppThemeMode.dark);
       expect(reloaded.followSystem, isTrue);
@@ -299,7 +315,7 @@ void main() {
       }
       expect(state.isUnlocked('streak3'), isTrue);
 
-      final reloaded = await AppState.load();
+      final reloaded = await loadState();
       expect(reloaded.isUnlocked('streak3'), isTrue);
       expect(reloaded.isUnlocked('first'), isTrue);
     });
@@ -318,7 +334,7 @@ void main() {
       expect(state.unlockedCount, 0);
       expect(state.challenge, isNull);
 
-      final reloaded = await AppState.load();
+      final reloaded = await loadState();
       expect(reloaded.unlockedCount, 0);
       expect(reloaded.challenge, isNull);
     });
@@ -342,13 +358,13 @@ void main() {
       );
       expect(state.challengeLogged, 1);
 
-      final reloaded = await AppState.load();
+      final reloaded = await loadState();
       expect(reloaded.challengeStatus, ChallengeStatus.active);
       expect(reloaded.challengeLogged, 1);
 
       state.stopChallenge();
       expect(state.challengeStatus, ChallengeStatus.none);
-      expect((await AppState.load()).challenge, isNull);
+      expect((await loadState()).challenge, isNull);
     });
 
     test('30 өдөр дүүрвэл completed болж, тэмдэг нээгдэнэ', () async {
@@ -374,11 +390,57 @@ void main() {
       state.logout();
       expect(state.challenge, isNull);
 
-      state.register(name: 'Бат', email: 'bat@email.com', password: 'secret2');
+      await state.register(name: 'Бат', email: 'bat@email.com', password: 'secret2');
       expect(state.challengeStatus, ChallengeStatus.none);
       state.logout();
-      state.login('nomin@email.com', 'secret1');
+      await state.login('nomin@email.com', 'secret1');
       expect(state.challengeStatus, ChallengeStatus.active);
+    });
+  });
+
+  group('Үүлэн синк (Cloud Firestore)', () {
+    test('тэмдэглэл үүлэнд хадгалагдаж, устгагдана', () async {
+      final state = await registeredState();
+      final uid = auth.currentUid!;
+      final today = dateOnly(DateTime.now());
+      state.saveEntry(
+        date: today,
+        mood: MoodType.calm,
+        note: 'үүл',
+        tags: const ['work'],
+      );
+      await settle();
+      expect(cloud.data[uid]![dateKey(today)]!['mood'], 'calm');
+      expect(cloud.data[uid]![dateKey(today)]!['tags'], ['work']);
+
+      state.deleteEntry(today);
+      await settle();
+      expect(cloud.data[uid]!.containsKey(dateKey(today)), isFalse);
+    });
+
+    test('шинэ утсаар нэвтрэхэд тэмдэглэл үүлнээс сэргэнэ', () async {
+      final state = await registeredState();
+      final today = dateOnly(DateTime.now());
+      state.saveEntry(
+        date: today,
+        mood: MoodType.joyful,
+        note: 'сайхан',
+        tags: const [],
+      );
+      await settle();
+      state.logout();
+
+      // Шинэ утас: SQLite, тохиргоо хоосон; Firebase бүртгэл, үүл хэвээр.
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      store = MemoryStore();
+      final phone2 = await loadState();
+      expect(phone2.isLoggedIn, isFalse);
+      expect(await phone2.login('nomin@email.com', 'secret1'), isNull);
+      await phone2.syncWithCloud();
+      expect(phone2.entryFor(today)?.mood, MoodType.joyful);
+      expect(phone2.entryFor(today)?.note, 'сайхан');
+      // SQLite (энд MemoryStore)-д ч хадгалагдсан
+      expect(store.entries.values.single.length, 1);
     });
   });
 

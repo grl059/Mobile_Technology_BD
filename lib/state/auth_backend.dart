@@ -37,6 +37,10 @@ abstract class AuthBackend {
   });
 
   Future<void> signOut();
+
+  /// Одоо нэвтэрсэн Firebase хэрэглэгчийн uid (нэвтрээгүй бол null).
+  /// Cloud Firestore дахь тэмдэглэлийн зам `users/{uid}/...`-д хэрэглэнэ.
+  String? get currentUid;
 }
 
 /// Firebase Authentication (и-мэйл + нууц үг).
@@ -44,6 +48,15 @@ class FirebaseAuthBackend extends AuthBackend {
   const FirebaseAuthBackend();
 
   FirebaseAuth get _auth => FirebaseAuth.instance;
+
+  @override
+  String? get currentUid {
+    try {
+      return _auth.currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<AuthResult> register({

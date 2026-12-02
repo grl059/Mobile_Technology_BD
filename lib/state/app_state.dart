@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -10,19 +11,22 @@ import '../models/models.dart';
 import 'achievements.dart';
 import 'app_db.dart';
 import 'auth_backend.dart';
+import 'cloud_store.dart';
 
-/// Аппын бүх төлөв. Бүртгэл, тэмдэглэл SQLite-д, тохиргоо `shared_preferences`-д
-/// төхөөрөмж дээр хадгалагдана. Нэвтрэлт, нууц үг сэргээх нь [AuthBackend]
-/// (Firebase Authentication)-ээр дамжина.
+/// Аппын бүх төлөв. Бүртгэл, тэмдэглэл төхөөрөмж дээрх SQLite-д ([LocalStore]),
+/// тохиргоо `shared_preferences`-д хадгалагдана. Тэмдэглэл мөн [CloudStore]
+/// (Cloud Firestore, NoSQL)-д синк хийгдэнэ. Нэвтрэлт, нууц үг сэргээх нь
+/// [AuthBackend] (Firebase Authentication)-ээр дамжина.
 ///
 /// Алдааны үед `String?` буцаадаг функцууд l10n түлхүүр (жишээ нь
 /// `err.emailTaken`) буцаана; амжилттай бол `null`.
 class AppState extends ChangeNotifier {
-  AppState._(this._prefs, this._db, this._auth);
+  AppState._(this._prefs, this._db, this._auth, this._cloud);
 
   final SharedPreferences _prefs;
-  final AppDb _db;
+  final LocalStore _db;
   final AuthBackend _auth;
+  final CloudStore _cloud;
   static const supportedLanguages = ['mn', 'en'];
 
   /// userId -> (dateKey -> MoodEntry). Эхлэхэд DB-ээс бүгдийг уншиж санах ойд хадгална.
@@ -30,10 +34,12 @@ class AppState extends ChangeNotifier {
 
   static Future<AppState> load({
     AuthBackend auth = const FirebaseAuthBackend(),
+    CloudStore cloud = const FirestoreCloudStore(),
+    LocalStore? store,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    final db = await AppDb.open();
-    final state = AppState._(prefs, db, auth);
+    final db = store ?? await AppDb.open();
+    final state = AppState._(prefs, db, auth, cloud);
 
     state._accounts = (await db.loadAccounts())
         .map(UserAccount.tryParse)
@@ -50,6 +56,7 @@ class AppState extends ChangeNotifier {
     });
 
     state._restore();
+    if (state.user != null) unawaited(state.syncWithCloud());
     return state;
   }
 
@@ -170,13 +177,6 @@ class AppState extends ChangeNotifier {
     _db.saveAccounts(_accounts.map((a) => a.toJson()).toList());
   }
 
-  void _saveEntries() {
-    _prefs.setString(
-      _k('entries'),
-      jsonEncode(_entries.values.map((e) => e.toJson()).toList()),
-    );
-  }
-
   void _saveNotifications() {
     _prefs.setString(
       _k('notifs'),
@@ -278,7 +278,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// Firebase-ээр нэвтэрнэ. Өөр төхөөрөмж дээр бүртгүүлсэн бол энд шинэ
-  /// профайл үүсгэнэ (тэмдэглэлүүд төхөөрөмж бүр дээр тусдаа хадгалагдана).
+  /// профайл үүсгэж, тэмдэглэлүүдийг Cloud Firestore-оос татна.
   Future<String?> login(String email, String password) async {
     final mail = normalizeEmail(email);
     final local = _findByEmail(mail);
@@ -326,6 +326,7 @@ class AppState extends ChangeNotifier {
       );
     }
     notifyListeners();
+    unawaited(syncWithCloud());
   }
 
   void logout() {
@@ -420,6 +421,8 @@ class AppState extends ChangeNotifier {
     );
     _entries[dateKey(d)] = entry;
     _db.upsertEntry(user!.id, dateKey(d), entry.toJson());
+    final uid = _auth.currentUid;
+    if (uid != null) _cloud.upsertEntry(uid, dateKey(d), entry.toJson());
     refreshNotifications(notify: false);
     notifyListeners();
     return _unlocked.keys.where((id) => !before.contains(id)).toList();
@@ -428,6 +431,8 @@ class AppState extends ChangeNotifier {
   void deleteEntry(DateTime date) {
     _entries.remove(dateKey(date));
     _db.deleteEntry(user!.id, dateKey(date));
+    final uid = _auth.currentUid;
+    if (uid != null) _cloud.deleteEntry(uid, dateKey(date));
     refreshNotifications(notify: false);
     notifyListeners();
   }
@@ -457,7 +462,9 @@ class AppState extends ChangeNotifier {
   void clearAllData() {
     if (user == null) return;
     _entries.clear(); // `= {}` биш, _store-той холбоо тасрахгүй
-    _db.deleteAllEntries(user!.id); // `_saveEntries();`-ийн оронд
+    _db.deleteAllEntries(user!.id);
+    final uid = _auth.currentUid;
+    if (uid != null) _cloud.deleteAllEntries(uid);
     notifications = [];
     _dismissed = {};
     _resetProgress();
@@ -467,6 +474,44 @@ class AppState extends ChangeNotifier {
     _saveDismissed();
     refreshNotifications(notify: false);
     notifyListeners();
+  }
+
+  // ------------------------------------------------------ Үүлэн синк (NoSQL)
+
+  /// Төхөөрөмж дээрх (SQLite) ба Cloud Firestore дахь тэмдэглэлийг нэгтгэнэ.
+  /// Нэг өдөр хоёуланд байвал `updated` хугацаа нь шинэ нь үлдэнэ. Үүлэнд
+  /// байхгүй эсвэл хуучин байгаа тэмдэглэлийг үүл рүү илгээнэ. Нэвтрэх бүрт,
+  /// апп нээгдэх үед автоматаар дуудагдана. Интернэтгүй бол юу ч хийхгүй.
+  Future<void> syncWithCloud() async {
+    final u = user;
+    final uid = _auth.currentUid;
+    if (u == null || uid == null) return;
+    final remote = await _cloud.fetchEntries(uid);
+    if (remote == null || user?.id != u.id) return;
+
+    final local = _store.putIfAbsent(u.id, () => {});
+    var changed = false;
+    remote.forEach((key, json) {
+      final e = MoodEntry.tryParse(json);
+      if (e == null) return;
+      final mine = local[key];
+      if (mine == null || e.updatedAt.isAfter(mine.updatedAt)) {
+        local[key] = e;
+        _db.upsertEntry(u.id, key, e.toJson());
+        changed = true;
+      }
+    });
+    for (final entry in local.entries) {
+      final theirs = remote[entry.key];
+      final theirTime = theirs == null ? null : MoodEntry.tryParse(theirs)?.updatedAt;
+      if (theirTime == null || entry.value.updatedAt.isAfter(theirTime)) {
+        _cloud.upsertEntry(uid, entry.key, entry.value.toJson());
+      }
+    }
+    if (changed) {
+      refreshNotifications(notify: false);
+      notifyListeners();
+    }
   }
 
   // ----------------------------------------------------------- Амжилт, сорилт

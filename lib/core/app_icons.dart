@@ -1,17 +1,8 @@
 import 'package:flutter/widgets.dart';
-
-/// Аппын бүх icon нэг дор. Phosphor Icons (https://phosphoricons.com, MIT)
-/// фонтыг `assets/fonts/`-оос ачаална.
-///
-/// Шинэ icon нэмэх: phosphoricons.com дээр icon-оо сонгоод code point-ыг нь
-/// (жишээ нь `e2c2`) хуулж, доорх загвараар нэмнэ:
-/// `static const IconData house = IconData(0xe2c2, fontFamily: _regular);`
-/// Шугаман (`_regular`) ба дүүргэлттэй (`_fill`) хувилбар ижил code point-той.
 abstract final class AppIcons {
   static const String _regular = 'Phosphor';
   static const String _fill = 'PhosphorFill';
 
-  // Navigation
   static const IconData house = IconData(0xe2c2, fontFamily: _regular);
   static const IconData houseFill = IconData(0xe2c2, fontFamily: _fill);
   static const IconData calendar = IconData(0xe10a, fontFamily: _regular);
@@ -21,7 +12,7 @@ abstract final class AppIcons {
   static const IconData gear = IconData(0xe272, fontFamily: _regular);
   static const IconData gearFill = IconData(0xe272, fontFamily: _fill);
 
-  // Ерөнхий үйлдэл
+  // Yrunhii uildeluud 
   static const IconData bell = IconData(0xe0ce, fontFamily: _regular);
   static const IconData bellRinging = IconData(0xe5e8, fontFamily: _fill);
   static const IconData back = IconData(0xe138, fontFamily: _regular);
@@ -45,7 +36,7 @@ abstract final class AppIcons {
   static const IconData trendUp = IconData(0xe4ae, fontFamily: _regular);
   static const IconData trendDown = IconData(0xe4ac, fontFamily: _regular);
 
-  // Бүртгэл, профайл
+  //bvrtgel profile
   static const IconData user = IconData(0xe4c2, fontFamily: _regular);
   static const IconData userPlus = IconData(0xe4d0, fontFamily: _regular);
   static const IconData mail = IconData(0xe218, fontFamily: _regular);

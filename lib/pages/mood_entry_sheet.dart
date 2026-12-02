@@ -180,12 +180,14 @@ class _MoodEntrySheetState extends State<MoodEntrySheet> {
                 ),
                 const SizedBox(height: 20),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      s('sheet.note'),
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    Expanded(
+                      child: Text(
+                        s('sheet.note'),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       s('sheet.optional'),
                       style: TextStyle(fontSize: 11, color: p.muted),

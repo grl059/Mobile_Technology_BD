@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Mindful: хэрэглэгч бүр зөвхөн өөрийн тэмдэглэлийг унших, бичих эрхтэй.
+// Бүтэц: users/{uid}/entries/{yyyy-MM-dd}
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/entries/{date} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

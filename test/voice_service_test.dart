@@ -127,6 +127,20 @@ void main() {
       expect(await errFor(500), 'voice.err.network');
     });
 
+    test('ElevenLabs detail.status -> квот / эрхийн алдаа', () async {
+      Future<String?> errFor(int code, String status) async => (await _service(
+            MockClient((_) async => http.Response(
+                  jsonEncode({
+                    'detail': {'status': status, 'message': 'x'},
+                  }),
+                  code,
+                )),
+          ).synthesize('hi', language: 'en'))
+              .error;
+      expect(await errFor(401, 'quota_exceeded'), 'voice.err.quota');
+      expect(await errFor(401, 'missing_permissions'), 'voice.err.keyPermission');
+    });
+
     test('түлхүүргүй бол хүсэлт явуулахгүй', () async {
       var calls = 0;
       final svc = _service(

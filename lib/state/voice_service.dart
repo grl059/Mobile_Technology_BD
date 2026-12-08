@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Дууны үйлчилгээний хариу: амжилттай бол [value], алдаатай бол [error]
@@ -89,7 +89,21 @@ class ElevenLabsVoiceService extends VoiceService {
   /// TTS: ISO 639-1 (`mn`, `en`).
   static String ttsLanguage(String language) => language == 'mn' ? 'mn' : 'en';
 
-  String? _errorFor(int status) {
+  String? _errorFor(http.Response res) {
+    final status = res.statusCode;
+    var detailStatus = '';
+    var message = '';
+    try {
+      final b = jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true));
+      final d = b is Map ? b['detail'] : null;
+      if (d is Map) {
+        detailStatus = '${d['status'] ?? ''}';
+        message = '${d['message'] ?? ''}';
+      }
+    } catch (_) {}
+    debugPrint('[Voice] HTTP $status status=$detailStatus message=$message');
+    if (detailStatus == 'quota_exceeded' || status == 402) return 'voice.err.quota';
+    if (detailStatus == 'missing_permissions') return 'voice.err.keyPermission';
     if (status == 401 || status == 403) return 'voice.err.noKey';
     return 'voice.err.network';
   }
@@ -108,14 +122,15 @@ class ElevenLabsVoiceService extends VoiceService {
         ..files.add(await http.MultipartFile.fromPath('file', audioFilePath));
       final streamed = await _http.send(request).timeout(timeout);
       final res = await http.Response.fromStream(streamed).timeout(timeout);
-      if (res.statusCode != 200) return VoiceResult.fail(_errorFor(res.statusCode));
+      if (res.statusCode != 200) return VoiceResult.fail(_errorFor(res));
       final body = jsonDecode(utf8.decode(res.bodyBytes));
       final text = body is Map ? body['text'] : null;
       if (text is! String || text.trim().isEmpty) {
         return const VoiceResult.fail('voice.err.empty');
       }
       return VoiceResult.ok(text.trim());
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[Voice] exception: $e');
       // SocketException, TimeoutException, ClientException, FileSystemException г.м.
       return const VoiceResult.fail('voice.err.network');
     }
@@ -143,10 +158,11 @@ class ElevenLabsVoiceService extends VoiceService {
             }),
           )
           .timeout(timeout);
-      if (res.statusCode != 200) return VoiceResult.fail(_errorFor(res.statusCode));
+      if (res.statusCode != 200) return VoiceResult.fail(_errorFor(res));
       if (res.bodyBytes.isEmpty) return const VoiceResult.fail('voice.err.empty');
       return VoiceResult.ok(res.bodyBytes);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[Voice] exception: $e');
       return const VoiceResult.fail('voice.err.network');
     }
   }

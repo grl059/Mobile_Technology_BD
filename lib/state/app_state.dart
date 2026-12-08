@@ -45,7 +45,7 @@ class AppState extends ChangeNotifier {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final db = store ?? await AppDb.open();
-    final state = AppState._(prefs, db, auth, cloud, ai ?? ClaudeAiService(),
+    final state = AppState._(prefs, db, auth, cloud, ai ?? createDefaultAiService(),
         voice ?? ElevenLabsVoiceService());
 
     state._accounts = (await db.loadAccounts())
@@ -93,7 +93,7 @@ class AppState extends ChangeNotifier {
 
   bool get isLoggedIn => user != null;
 
-  /// Claude-тай харилцах үйлчилгээ (чат хуудас мөн үүнийг ашиглана).
+  /// AI-тай (Claude/Gemini) харилцах үйлчилгээ (чат хуудас мөн үүнийг ашиглана).
   AiService get ai => _ai;
   VoiceService get voice => _voice;
 

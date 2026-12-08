@@ -40,7 +40,7 @@ lib/
   models/    (7)          MoodEntry, UserAccount, Challenge, Companion…
   state/     (9)          AppState (ChangeNotifier) + AppScope, AppDb (SQLite),
                           CloudStore (Firestore), AuthBackend (Firebase Auth),
-                          AiService (Claude), VoiceService (ElevenLabs), AiChatController
+                          AiService (Claude/Gemini), VoiceService (ElevenLabs), AiChatController
   pages/     (17)         дэлгэц ба доод цонхнууд
   widgets/   (12)         карт, график, MoodFace, AnimalAvatar…
 test/                     52 unit + 7 widget тест (Firebase, SQLite-ийн оронд fake)
@@ -53,7 +53,7 @@ SQLite-ийг санах ойн хувилбараар сольдог.
 
 ## AI туслах
 
-Мэдрэмж тэмдэглэж хадгалмагц апп Claude (Anthropic)-аас таны тэмдэглэл, шошго,
+Мэдрэмж тэмдэглэж хадгалмагц апп Claude (Anthropic) эсвэл Gemini (Google)-ээс таны тэмдэглэл, шошго,
 сүүлийн 7 хоногийн бүртгэлд тулгуурласан 2-4 өгүүлбэрийн дулаан санал авч, нүүр
 хуудсанд «AI ЗӨВЛӨГӨӨ» карт болгон харуулна (алдаатай үед дахин оролдох товчтой).
 Саналууд төхөөрөмж дээр кэшлэгдэнэ. Тохиргоо дахь «AI туслах» унтраалтаар
@@ -61,7 +61,7 @@ SQLite-ийг санах ойн хувилбараар сольдог.
 
 ### Чат ба дуут яриа
 
-Нүүр хуудсан дахь «AI-тай чатлах» картаас Claude-тай чатлана (түүх зөвхөн хуудас
+Нүүр хуудсан дахь «AI-тай чатлах» картаас Claude эсвэл Gemini-тай чатлана (түүх зөвхөн хуудас
 нээлттэй байх хугацаанд санах ойд хадгалагдана; AI-д сүүлийн 7 бүртгэл, нэр
 өгөгдөнө). ElevenLabs түлхүүр тохируулсан бол микрофон ба чанга яригчийн товч
 гарч, дуугаар ярьж (Scribe `scribe_v3`, хэл `mon`/`eng`) хариуг дуугаар
@@ -73,6 +73,9 @@ SQLite-ийг санах ойн хувилбараар сольдог.
 
 | dart-define | Тайлбар | Анхдагч |
 | --- | --- | --- |
+| `AI_PROVIDER` | `auto` / `gemini` / `claude` (`auto`: Gemini түлхүүр байвал Gemini, үгүй бол Claude) | `auto` |
+| `GEMINI_API_KEY` | Google Gemini түлхүүр (үнэгүй) | (хоосон) |
+| `GEMINI_MODEL` | Gemini үндсэн загвар (дүүрсэн/квот хэтэрсэн үед `gemini-3.6-flash`, дараа нь `gemini-3.5-flash` руу автоматаар шилжинэ) | `gemini-3.8-flash` |
 | `ANTHROPIC_API_KEY` | Claude түлхүүр | (хоосон: AI нуугдана) |
 | `ELEVENLABS_API_KEY` | ElevenLabs түлхүүр | (хоосон: дуу нуугдана) |
 | `ELEVENLABS_VOICE_ID` | Дууны voice id | `JBFqnCBsd6RMkjVDRZzb` |
@@ -83,7 +86,16 @@ SQLite-ийг санах ойн хувилбараар сольдог.
 `NSMicrophoneUsageDescription` (`Info.plist`), macOS `audio-input` ба
 `network.client` (`*.entitlements`). Микрофоны зөвшөөрлийг апп эхний ярианд асууна.
 
+**Үнэгүй Gemini түлхүүр:** [aistudio.google.com](https://aistudio.google.com)-д Google
+акаунтаар нэвтэрч «Get API key» дарна. Түлхүүрийг `keys.json` (git-д орохгүй) файлд хадгална:
+
+```json
+{ "GEMINI_API_KEY": "AIza...", "AI_PROVIDER": "gemini", "GEMINI_MODEL": "gemini-3.8-flash" }
+```
+
 ```bash
+flutter run --dart-define-from-file=keys.json
+# эсвэл: --dart-define=GEMINI_API_KEY=AIza...
 flutter run --dart-define=ANTHROPIC_API_KEY=sk-ant-...
 # сонголтоор: --dart-define=ANTHROPIC_MODEL=claude-opus-5-5
 # (дуут чатад) --dart-define=ELEVENLABS_API_KEY=... --dart-define=ELEVENLABS_VOICE_ID=...
@@ -91,10 +103,11 @@ flutter run --dart-define=ANTHROPIC_API_KEY=sk-ant-...
 
 > **Анхааруулга:** `--dart-define`-аар өгсөн түлхүүр APK дотор шууд шигтгэгдэх тул
 > задалж авах боломжтой. Үүнийг зөвхөн хөгжүүлэлт, сургалтын зорилгоор ашиглана.
-> Бодит хэрэглээнд Anthropic/ElevenLabs руу Firebase Cloud Function (proxy)-оор
+> Бодит хэрэглээнд Anthropic/Google/ElevenLabs руу Firebase Cloud Function (proxy)-оор
 > дамжуулж, түлхүүрийг серверт хадгална.
 
 AI-д зөвхөн тэмдэглэлийн мэдрэмж, бичвэр, шошго илгээгдэнэ (Нууцлалын бодлого, 8-р хэсэг).
+Gemini-ийн үнэгүй хувилбарт Google илгээсэн өгөгдлийг бүтээгдэхүүнээ сайжруулахад ашиглаж болно.
 
 ## Ажиллуулах
 

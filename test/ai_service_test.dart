@@ -73,7 +73,18 @@ void main() {
     });
 
     test('HTTP алдаа ба сүлжээний алдаа', () async {
-      expect(await _errorFor(500), 'ai.err.network');
+      expect(await _errorFor(503), 'ai.err.busy');
+      expect(await _errorFor(500), 'ai.err.busy');
+      expect(await _errorFor(400), 'ai.err.request');
+      expect(await _errorFor(418), 'ai.err.network');
+      final credit = _service(MockClient((_) async => _json({
+            'type': 'error',
+            'error': {
+              'type': 'invalid_request_error',
+              'message': 'Your credit balance is too low to access the Anthropic API.',
+            },
+          }, 400)));
+      expect((await _feedback(credit)).error, 'ai.err.billing');
       expect(await _errorFor(529), 'ai.err.busy');
       expect(await _errorFor(429), 'ai.err.busy');
       expect(await _errorFor(401), 'ai.err.noKey');

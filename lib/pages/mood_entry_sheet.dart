@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -63,6 +65,8 @@ class _MoodEntrySheetState extends State<MoodEntrySheet> {
       note: _note.text,
       tags: _tags.toList(),
     );
+    // AI санал: хадгалахыг хүлээлгэхгүй, цонх хаагдсаны дараа ч үргэлжилнэ.
+    unawaited(app.requestMoodFeedback(widget.date));
     // Шинэ тэмдэг нээгдвэл confetti (цонх хаагдахаас өмнө дуудна).
     if (fresh.isNotEmpty) showConfetti(context);
     navigator.pop();

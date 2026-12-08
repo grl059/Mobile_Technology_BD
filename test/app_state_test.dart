@@ -15,10 +15,11 @@ import 'fakes.dart';
 late FakeAuthBackend auth;
 late MemoryStore store;
 late FakeCloudStore cloud;
+late FakeAiService ai;
 
 /// Ижил "төхөөрөмж" (store), Firebase (auth, cloud)-аар аппыг дахин ачаална.
 Future<AppState> loadState() =>
-    AppState.load(auth: auth, store: store, cloud: cloud);
+    AppState.load(auth: auth, store: store, cloud: cloud, ai: ai, voice: FakeVoiceService());
 
 /// Үүлэн рүү илгээх зэрэг хүлээгдээгүй ажлуудыг дуусгана.
 Future<void> settle() => Future<void>.delayed(Duration.zero);
@@ -28,6 +29,7 @@ Future<AppState> freshState() async {
   auth = FakeAuthBackend();
   store = MemoryStore();
   cloud = FakeCloudStore();
+  ai = FakeAiService();
   return loadState();
 }
 
@@ -493,6 +495,79 @@ void main() {
         ];
         expect(sets[1], sets[0], reason: entry.key);
       }
+    });
+  });
+
+  group('AI туслах', () {
+    Future<void> save(AppState state, {MoodType mood = MoodType.happy}) async {
+      state.saveEntry(
+        date: DateTime.now(),
+        mood: mood,
+        note: 'тэмдэглэл',
+        tags: const ['work'],
+      );
+      await state.requestMoodFeedback(DateTime.now());
+    }
+
+    test('хадгалахад санал авч кэшлээд, дахин ачаалахад үлдэнэ', () async {
+      final state = await registeredState();
+      await save(state);
+      expect(ai.feedbackCalls.length, 1);
+      expect(state.aiFeedbackFor(DateTime.now()), 'Сайхан байна!');
+      expect(state.aiFeedbackLoading(DateTime.now()), isFalse);
+      expect(state.aiFeedbackError(DateTime.now()), isNull);
+
+      final again = await loadState();
+      expect(again.aiFeedbackFor(DateTime.now()), 'Сайхан байна!');
+    });
+
+    test('дахин хадгалахад хуучин санал арилж, шинээр авна', () async {
+      final state = await registeredState();
+      await save(state);
+      ai.reply = 'Шинэ санал';
+      state.saveEntry(
+        date: DateTime.now(),
+        mood: MoodType.sad,
+        note: '',
+        tags: const [],
+      );
+      expect(state.aiFeedbackFor(DateTime.now()), isNull);
+      await state.requestMoodFeedback(DateTime.now());
+      expect(state.aiFeedbackFor(DateTime.now()), 'Шинэ санал');
+    });
+
+    test('устгахад санал устна', () async {
+      final state = await registeredState();
+      await save(state);
+      state.deleteEntry(DateTime.now());
+      expect(state.aiFeedbackFor(DateTime.now()), isNull);
+      expect((await loadState()).aiFeedbackFor(DateTime.now()), isNull);
+    });
+
+    test('алдаа гарвал түлхүүр хадгалж, санал хадгалахгүй', () async {
+      final state = await registeredState();
+      ai.error = 'ai.err.network';
+      await save(state);
+      expect(state.aiFeedbackFor(DateTime.now()), isNull);
+      expect(state.aiFeedbackError(DateTime.now()), 'ai.err.network');
+      ai.error = null;
+      await state.requestMoodFeedback(DateTime.now());
+      expect(state.aiFeedbackError(DateTime.now()), isNull);
+      expect(state.aiFeedbackFor(DateTime.now()), isNotNull);
+    });
+
+    test('унтраалттай эсвэл түлхүүргүй үед дуудахгүй', () async {
+      final state = await registeredState();
+      state.setAiEnabled(false);
+      await save(state);
+      expect(ai.feedbackCalls, isEmpty);
+      expect(state.aiFeedbackFor(DateTime.now()), isNull);
+      expect((await loadState()).aiEnabled, isFalse);
+
+      state.setAiEnabled(true);
+      ai.available = false;
+      await state.requestMoodFeedback(DateTime.now());
+      expect(ai.feedbackCalls, isEmpty);
     });
   });
 }

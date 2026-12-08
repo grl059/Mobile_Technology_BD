@@ -1,6 +1,11 @@
+import 'dart:typed_data';
+
+import 'package:mood_tracker/models/models.dart';
+import 'package:mood_tracker/state/ai_service.dart';
 import 'package:mood_tracker/state/app_db.dart';
 import 'package:mood_tracker/state/auth_backend.dart';
 import 'package:mood_tracker/state/cloud_store.dart';
+import 'package:mood_tracker/state/voice_service.dart';
 
 /// Firebase Authentication-ийн оронд санах ойд ажиллах хуурамч хувилбар.
 class FakeAuthBackend extends AuthBackend {
@@ -143,5 +148,90 @@ class FakeCloudStore extends CloudStore {
   @override
   Future<void> deleteAllEntries(String uid) async {
     data.remove(uid);
+  }
+}
+
+/// Claude-ийн оронд тогтмол хариу өгөх хуурамч хувилбар (дуудлагыг тэмдэглэнэ).
+class FakeAiService extends AiService {
+  FakeAiService({this.available = true, this.reply = 'Сайхан байна!', this.error});
+
+  bool available;
+  String reply;
+
+  /// Тохируулбал алдаатай хариу өгнө (жишээ нь `ai.err.network`).
+  String? error;
+
+  final List<MoodEntry> feedbackCalls = [];
+  final List<List<AiMessage>> chatCalls = [];
+
+  @override
+  bool get isAvailable => available;
+
+  @override
+  Future<AiReply> moodFeedback({
+    required MoodEntry entry,
+    required List<MoodEntry> recent,
+    required String language,
+    String? userName,
+  }) async {
+    feedbackCalls.add(entry);
+    if (error != null) return AiReply.fail(error);
+    return AiReply.ok(reply, [
+      {'type': 'text', 'text': reply},
+    ]);
+  }
+
+  @override
+  Future<AiReply> chat({
+    required List<AiMessage> history,
+    required String context,
+    required String language,
+  }) async {
+    chatCalls.add(List.of(history));
+    if (error != null) return AiReply.fail(error);
+    return AiReply.ok(reply, [
+      {'type': 'text', 'text': reply},
+    ]);
+  }
+}
+
+/// ElevenLabs-ийн оронд тогтмол хариу өгөх хуурамч хувилбар (дуудлагыг тэмдэглэнэ).
+class FakeVoiceService extends VoiceService {
+  FakeVoiceService({
+    this.available = true,
+    this.transcript = 'Өнөөдөр хэцүү байлаа',
+    this.transcribeError,
+    this.synthError,
+  });
+
+  bool available;
+  String transcript;
+  String? transcribeError;
+  String? synthError;
+
+  final List<String> transcribeCalls = [];
+  final List<String> synthCalls = [];
+
+  @override
+  bool get isAvailable => available;
+
+  @override
+  Future<VoiceResult<String>> transcribe(
+    String audioFilePath, {
+    required String language,
+  }) async {
+    transcribeCalls.add(audioFilePath);
+    if (transcribeError != null) return VoiceResult.fail(transcribeError);
+    return VoiceResult.ok(transcript);
+  }
+
+  @override
+  Future<VoiceResult<Uint8List>> synthesize(
+    String text, {
+    required String language,
+  }) async {
+    synthCalls.add(text);
+    if (synthError != null) return VoiceResult.fail(synthError);
+    return VoiceResult.ok(Uint8List.fromList([1, 2, 3]));
   }
 }

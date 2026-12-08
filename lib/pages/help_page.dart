@@ -24,12 +24,14 @@ class HelpPage extends StatelessWidget {
                 CircleAvatar(
                   radius: 22,
                   backgroundColor: p.accent,
-                  child: const Icon(AppIcons.questionMark, size: 22, color: Colors.white),
+                  child: const Icon(AppIcons.questionMark,
+                      size: 22, color: Colors.white),
                 ),
                 const SizedBox(height: 10),
                 Text(
                   s('help.banner'),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
                 Text(

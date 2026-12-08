@@ -28,6 +28,8 @@ void main() {
         auth: FakeAuthBackend(),
         store: MemoryStore(),
         cloud: FakeCloudStore(),
+        ai: FakeAiService(),
+        voice: FakeVoiceService(),
       ),
     ))!;
 

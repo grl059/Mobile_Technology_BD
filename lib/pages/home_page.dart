@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../core/core.dart';
 import '../models/models.dart';
+import '../widgets/ai_feedback_card.dart';
 import '../widgets/widgets.dart';
 import 'achievements_page.dart';
+import 'ai_chat_page.dart';
 import 'breathing_tip.dart';
 import 'companion_sheet.dart';
 import 'mood_entry_sheet.dart';
@@ -111,6 +113,21 @@ class HomePage extends StatelessWidget {
             ],
           ),
         ),
+        if (app.aiActive) ...[
+          const SizedBox(height: 16),
+          _QuickCard(
+            key: const Key('home_ai_chat'),
+            icon: AppIcons.chatDots,
+            color: p.accent,
+            title: s('home.chat'),
+            subtitle: s('home.chatSub'),
+            onTap: () => pushPage<void>(context, const AiChatPage()),
+          ),
+        ],
+        if (todayEntry != null && app.aiActive) ...[
+          const SizedBox(height: 16),
+          AiFeedbackCard(date: today),
+        ],
         if (isHardMood(todayEntry?.mood)) ...[
           const SizedBox(height: 16),
           BreathingTipCard(mood: todayEntry!.mood),

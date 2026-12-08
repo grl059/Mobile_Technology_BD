@@ -95,6 +95,23 @@ class SettingsPage extends StatelessWidget {
               onTap: () => showCompanionSheet(context),
             ),
             SettingTile(
+              key: const Key('settings_ai'),
+              icon: AppIcons.sparkle,
+              iconColor: const Color(0xFF8A6BB5),
+              iconBackground: const Color(0xFFEFE6F7),
+              title: s('settings.ai'),
+              subtitle: app.ai.isAvailable
+                  ? s('settings.aiHint')
+                  : s('settings.aiNoKey'),
+              trailing: SwitchPill(
+                value: app.aiEnabled && app.ai.isAvailable,
+                onChanged: app.ai.isAvailable ? app.setAiEnabled : null,
+              ),
+              onTap: app.ai.isAvailable
+                  ? () => app.setAiEnabled(!app.aiEnabled)
+                  : null,
+            ),
+            SettingTile(
               icon: AppIcons.translate,
               iconColor: const Color(0xFF4D806C),
               iconBackground: const Color(0xFFDFEFE8),

@@ -36,26 +36,72 @@
 ```
 lib/
   main.dart, app.dart     эхлэл: Firebase, сэдэв, хэл, _RootGate
-  core/      (8)          өнгө, сэдэв, 364 текст × 2 хэл, огноо, аватар
+  core/      (8)          өнгө, сэдэв, 378 текст × 2 хэл, огноо, аватар
   models/    (7)          MoodEntry, UserAccount, Challenge, Companion…
-  state/     (8)          AppState (ChangeNotifier) + AppScope, AppDb (SQLite),
-                          CloudStore (Firestore), AuthBackend (Firebase Auth)
+  state/     (9)          AppState (ChangeNotifier) + AppScope, AppDb (SQLite),
+                          CloudStore (Firestore), AuthBackend (Firebase Auth),
+                          AiService (Claude), VoiceService (ElevenLabs), AiChatController
   pages/     (17)         дэлгэц ба доод цонхнууд
-  widgets/   (11)         карт, график, MoodFace, AnimalAvatar…
-test/                     25 unit + 4 widget тест (Firebase, SQLite-ийн оронд fake)
+  widgets/   (12)         карт, график, MoodFace, AnimalAvatar…
+test/                     52 unit + 7 widget тест (Firebase, SQLite-ийн оронд fake)
 firestore.rules           Firestore-ийн аюулгүй байдлын дүрэм
 ```
 
 Дэлгэцүүд өгөгдөлд шууд хандахгүй: бүх өөрчлөлт `AppState`-ээр дамжина.
-`AuthBackend`, `CloudStore`, `LocalStore` интерфэйсүүдийн ачаар тестэд Firebase,
+`AuthBackend`, `CloudStore`, `LocalStore`, `AiService` интерфэйсүүдийн ачаар тестэд Firebase,
 SQLite-ийг санах ойн хувилбараар сольдог.
+
+## AI туслах
+
+Мэдрэмж тэмдэглэж хадгалмагц апп Claude (Anthropic)-аас таны тэмдэглэл, шошго,
+сүүлийн 7 хоногийн бүртгэлд тулгуурласан 2-4 өгүүлбэрийн дулаан санал авч, нүүр
+хуудсанд «AI ЗӨВЛӨГӨӨ» карт болгон харуулна (алдаатай үед дахин оролдох товчтой).
+Саналууд төхөөрөмж дээр кэшлэгдэнэ. Тохиргоо дахь «AI туслах» унтраалтаар
+унтраана. Түлхүүргүй үед AI-ийн хэсэг нуугдаж, апп ердийнхөөрөө ажиллана.
+
+### Чат ба дуут яриа
+
+Нүүр хуудсан дахь «AI-тай чатлах» картаас Claude-тай чатлана (түүх зөвхөн хуудас
+нээлттэй байх хугацаанд санах ойд хадгалагдана; AI-д сүүлийн 7 бүртгэл, нэр
+өгөгдөнө). ElevenLabs түлхүүр тохируулсан бол микрофон ба чанга яригчийн товч
+гарч, дуугаар ярьж (Scribe `scribe_v3`, хэл `mon`/`eng`) хариуг дуугаар
+сонсож болно (TTS `eleven_v4_turbo`, Монгол хэлийг зөвхөн v4/v3 загвар дэмждэг).
+Бичлэг ихдээ 60 секунд. Түлхүүргүй бол зөвхөн бичгээр чатлана.
+
+> Монгол хэлний дуу → бичвэрийн нарийвчлал дунд зэрэг тул танигдсан бичвэр
+> заримдаа алдаатай байж болно.
+
+| dart-define | Тайлбар | Анхдагч |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | Claude түлхүүр | (хоосон: AI нуугдана) |
+| `ELEVENLABS_API_KEY` | ElevenLabs түлхүүр | (хоосон: дуу нуугдана) |
+| `ELEVENLABS_VOICE_ID` | Дууны voice id | `JBFqnCBsd6RMkjVDRZzb` |
+| `ELEVENLABS_TTS_MODEL` | TTS загвар | `eleven_v4_turbo` |
+| `ELEVENLABS_STT_MODEL` | STT загвар | `scribe_v3` |
+
+Зөвшөөрөл: Android `RECORD_AUDIO`, `INTERNET` (`AndroidManifest.xml`), iOS
+`NSMicrophoneUsageDescription` (`Info.plist`), macOS `audio-input` ба
+`network.client` (`*.entitlements`). Микрофоны зөвшөөрлийг апп эхний ярианд асууна.
+
+```bash
+flutter run --dart-define=ANTHROPIC_API_KEY=sk-ant-...
+# сонголтоор: --dart-define=ANTHROPIC_MODEL=claude-opus-5-5
+# (дуут чатад) --dart-define=ELEVENLABS_API_KEY=... --dart-define=ELEVENLABS_VOICE_ID=...
+```
+
+> **Анхааруулга:** `--dart-define`-аар өгсөн түлхүүр APK дотор шууд шигтгэгдэх тул
+> задалж авах боломжтой. Үүнийг зөвхөн хөгжүүлэлт, сургалтын зорилгоор ашиглана.
+> Бодит хэрэглээнд Anthropic/ElevenLabs руу Firebase Cloud Function (proxy)-оор
+> дамжуулж, түлхүүрийг серверт хадгална.
+
+AI-д зөвхөн тэмдэглэлийн мэдрэмж, бичвэр, шошго илгээгдэнэ (Нууцлалын бодлого, 8-р хэсэг).
 
 ## Ажиллуулах
 
 ```bash
 flutter pub get
 flutter run            # Android утас эсвэл emulator (sqflite веб дээр ажиллахгүй)
-flutter test           # 25 unit + 4 widget тест
+flutter test           # 52 unit + 7 widget тест
 ```
 
 ### Firebase тохиргоо (нэг удаа)

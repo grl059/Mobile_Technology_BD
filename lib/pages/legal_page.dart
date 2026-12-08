@@ -9,7 +9,7 @@ enum LegalKind { terms, privacy }
 /// `legal.<kind>.<n>` (агуулга) түлхүүрээр l10n_strings.dart-д байна.
 const Map<LegalKind, int> _sectionCount = {
   LegalKind.terms: 7,
-  LegalKind.privacy: 7,
+  LegalKind.privacy: 8,
 };
 
 /// Үйлчилгээний нөхцөл / Нууцлалын бодлого.

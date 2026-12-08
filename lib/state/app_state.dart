@@ -9,9 +9,11 @@ import '../core/dates.dart';
 import '../core/palette.dart';
 import '../models/models.dart';
 import 'achievements.dart';
+import 'ai_service.dart';
 import 'app_db.dart';
 import 'auth_backend.dart';
 import 'cloud_store.dart';
+import 'voice_service.dart';
 
 /// Аппын бүх төлөв. Бүртгэл, тэмдэглэл төхөөрөмж дээрх SQLite-д ([LocalStore]),
 /// тохиргоо `shared_preferences`-д хадгалагдана. Тэмдэглэл мөн [CloudStore]
@@ -21,12 +23,14 @@ import 'cloud_store.dart';
 /// Алдааны үед `String?` буцаадаг функцууд l10n түлхүүр (жишээ нь
 /// `err.emailTaken`) буцаана; амжилттай бол `null`.
 class AppState extends ChangeNotifier {
-  AppState._(this._prefs, this._db, this._auth, this._cloud);
+  AppState._(this._prefs, this._db, this._auth, this._cloud, this._ai, this._voice);
 
   final SharedPreferences _prefs;
   final LocalStore _db;
   final AuthBackend _auth;
   final CloudStore _cloud;
+  final AiService _ai;
+  final VoiceService _voice;
   static const supportedLanguages = ['mn', 'en'];
 
   /// userId -> (dateKey -> MoodEntry). Эхлэхэд DB-ээс бүгдийг уншиж санах ойд хадгална.
@@ -36,10 +40,13 @@ class AppState extends ChangeNotifier {
     AuthBackend auth = const FirebaseAuthBackend(),
     CloudStore cloud = const FirestoreCloudStore(),
     LocalStore? store,
+    AiService? ai,
+    VoiceService? voice,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final db = store ?? await AppDb.open();
-    final state = AppState._(prefs, db, auth, cloud);
+    final state = AppState._(prefs, db, auth, cloud, ai ?? ClaudeAiService(),
+        voice ?? ElevenLabsVoiceService());
 
     state._accounts = (await db.loadAccounts())
         .map(UserAccount.tryParse)
@@ -85,6 +92,21 @@ class AppState extends ChangeNotifier {
   CompanionSettings companion = const CompanionSettings();
 
   bool get isLoggedIn => user != null;
+
+  /// Claude-тай харилцах үйлчилгээ (чат хуудас мөн үүнийг ашиглана).
+  AiService get ai => _ai;
+  VoiceService get voice => _voice;
+
+  /// AI туслахын тохиргоо (хэрэглэгч бүрийн). Анхны утга: асаалттай.
+  bool aiEnabled = true;
+
+  /// dateKey -> AI санал (хадгалагдана, ихдээ [_aiFeedbackLimit]).
+  Map<String, String> _aiFeedback = {};
+
+  /// Түр зуурын төлөв: ачаалж буй өдрүүд ба алдааны түлхүүрүүд.
+  final Set<String> _aiLoading = {};
+  final Map<String, String> _aiErrors = {};
+  static const _aiFeedbackLimit = 60;
 
   // ------------------------------------------------------------ Сэргээлт
 
@@ -140,6 +162,13 @@ class AppState extends ChangeNotifier {
       }
     }
     _loadProgress();
+    aiEnabled = _prefs.getBool(_k('aiEnabled')) ?? true;
+    _aiFeedback = {
+      for (final e in _readMap(_k('aiFeedback')).entries)
+        if (e.value is String) e.key: e.value as String,
+    };
+    _aiLoading.clear();
+    _aiErrors.clear();
     refreshNotifications(notify: false);
   }
 
@@ -337,6 +366,9 @@ class AppState extends ChangeNotifier {
     _resetProgress();
     companion = const CompanionSettings();
     reminder = const ReminderSettings();
+    _aiFeedback = {};
+    _aiLoading.clear();
+    _aiErrors.clear();
     _prefs.remove('session');
     _auth.signOut();
     notifyListeners();
@@ -423,6 +455,10 @@ class AppState extends ChangeNotifier {
     _db.upsertEntry(user!.id, dateKey(d), entry.toJson());
     final uid = _auth.currentUid;
     if (uid != null) _cloud.upsertEntry(uid, dateKey(d), entry.toJson());
+    _aiFeedback.remove(dateKey(d)); // Засагдсан бол хуучин санал хүчингүй
+    _aiErrors.remove(dateKey(d));
+    _aiLoading.remove(dateKey(d));
+    _saveAiFeedback();
     refreshNotifications(notify: false);
     notifyListeners();
     return _unlocked.keys.where((id) => !before.contains(id)).toList();
@@ -433,6 +469,10 @@ class AppState extends ChangeNotifier {
     _db.deleteEntry(user!.id, dateKey(date));
     final uid = _auth.currentUid;
     if (uid != null) _cloud.deleteEntry(uid, dateKey(date));
+    _aiFeedback.remove(dateKey(date));
+    _aiErrors.remove(dateKey(date));
+    _aiLoading.remove(dateKey(date));
+    _saveAiFeedback();
     refreshNotifications(notify: false);
     notifyListeners();
   }
@@ -470,6 +510,9 @@ class AppState extends ChangeNotifier {
     _resetProgress();
     _prefs.remove(_k('challenge'));
     _prefs.remove(_k('badges'));
+    _aiFeedback = {};
+    _aiErrors.clear();
+    _prefs.remove(_k('aiFeedback'));
     _saveNotifications();
     _saveDismissed();
     refreshNotifications(notify: false);
@@ -602,6 +645,69 @@ class AppState extends ChangeNotifier {
     if (user == null) return;
     companion = value;
     _prefs.setString(_k('companion'), jsonEncode(value.toJson()));
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------- AI туслах
+
+  /// AI-ийн UI харагдах эсэх: хэрэглэгч асаасан ба түлхүүр тохируулагдсан.
+  bool get aiActive => aiEnabled && _ai.isAvailable;
+
+  void setAiEnabled(bool value) {
+    if (user == null) return;
+    aiEnabled = value;
+    _prefs.setBool(_k('aiEnabled'), value);
+    notifyListeners();
+  }
+
+  String? aiFeedbackFor(DateTime date) => _aiFeedback[dateKey(date)];
+
+  bool aiFeedbackLoading(DateTime date) => _aiLoading.contains(dateKey(date));
+
+  /// Сүүлийн оролдлогын алдааны l10n түлхүүр (`ai.err.*`), байхгүй бол null.
+  String? aiFeedbackError(DateTime date) => _aiErrors[dateKey(date)];
+
+  void _saveAiFeedback() {
+    if (user == null) return;
+    if (_aiFeedback.length > _aiFeedbackLimit) {
+      final keys = _aiFeedback.keys.toList()..sort();
+      for (final k in keys.take(_aiFeedback.length - _aiFeedbackLimit)) {
+        _aiFeedback.remove(k);
+      }
+    }
+    _prefs.setString(_k('aiFeedback'), jsonEncode(_aiFeedback));
+  }
+
+  /// [date]-ийн бүртгэлд AI санал авна (дахин оролдох үед ч дуудна).
+  /// Идэвхгүй, түлхүүргүй, бүртгэлгүй бол юу ч хийхгүй. Алдаа шидэхгүй.
+  Future<void> requestMoodFeedback(DateTime date) async {
+    final u = user;
+    final entry = entryFor(date);
+    if (u == null || entry == null || !aiActive) return;
+    final key = dateKey(date);
+    _aiLoading.add(key);
+    _aiErrors.remove(key);
+    notifyListeners();
+
+    final recent = entriesInRange(addDays(entry.date, -7), entry.date)
+        .where((e) => !sameDay(e.date, entry.date))
+        .toList();
+    final reply = await _ai.moodFeedback(
+      entry: entry,
+      recent: recent.length > 7 ? recent.sublist(recent.length - 7) : recent,
+      language: language,
+      userName: u.firstName,
+    );
+    // Хариу ирэхэд хэрэглэгч солигдсон, бүртгэл засагдсан/устсан бол хаяна
+    // (засагдсан бол шинэ хүсэлт ачааллын төлөвийг өөрөө эзэмшинэ).
+    if (user?.id != u.id || !identical(entryFor(date), entry)) return;
+    _aiLoading.remove(key);
+    if (reply.ok) {
+      _aiFeedback[key] = reply.text!;
+      _saveAiFeedback();
+    } else {
+      _aiErrors[key] = reply.error!;
+    }
     notifyListeners();
   }
 

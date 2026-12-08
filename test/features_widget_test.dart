@@ -17,7 +17,11 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Future<AppState> startRegistered(WidgetTester tester) async {
+Future<AppState> startRegistered(
+  WidgetTester tester, {
+  FakeAiService? ai,
+  FakeVoiceService? voice,
+}) async {
   tester.view.physicalSize = const Size(1080, 2800);
   tester.view.devicePixelRatio = 2.75;
   addTearDown(tester.view.reset);
@@ -28,6 +32,8 @@ Future<AppState> startRegistered(WidgetTester tester) async {
       auth: FakeAuthBackend(),
       store: MemoryStore(),
       cloud: FakeCloudStore(),
+      ai: ai ?? FakeAiService(),
+      voice: voice ?? FakeVoiceService(),
     ),
   ))!;
   await tester.pumpWidget(MindfulApp(state: state));
@@ -89,5 +95,40 @@ void main() {
     await tapVisible(tester, find.byKey(const Key('tip_later')));
     expect(find.byKey(const Key('home_breathing_tip')), findsOneWidget);
     expect(find.byKey(const Key('home_breathing')), findsNothing);
+  });
+
+  testWidgets('нүүрийн чат товч зөвхөн AI боломжтой үед харагдаж, чат нээнэ', (tester) async {
+    await startRegistered(tester, ai: FakeAiService(available: false));
+    expect(find.byKey(const Key('home_ai_chat')), findsNothing);
+  });
+
+  testWidgets('чат товч дарахад чат нээгдэж, мессеж илгээнэ', (tester) async {
+    final ai = FakeAiService(reply: 'Би сонсож байна');
+    await startRegistered(tester, ai: ai, voice: FakeVoiceService(available: false));
+    expect(find.byKey(const Key('home_ai_chat')), findsOneWidget);
+
+    await tapVisible(tester, find.byKey(const Key('home_ai_chat')));
+    expect(find.text(mn('chat.title')), findsOneWidget);
+    expect(find.byKey(const Key('chat_mic')), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('chat_input')), 'Сайн уу');
+    await tapVisible(tester, find.byKey(const Key('chat_send')));
+    expect(find.text('Сайн уу'), findsOneWidget);
+    expect(find.text('Би сонсож байна'), findsOneWidget);
+    expect(ai.chatCalls.length, 1);
+  });
+
+  testWidgets('чатад алдаа гарвал зөөлөн бөмбөлөг, дахин оролдох', (tester) async {
+    final ai = FakeAiService(error: 'ai.err.network');
+    await startRegistered(tester, ai: ai);
+    await tapVisible(tester, find.byKey(const Key('home_ai_chat')));
+    expect(find.byKey(const Key('chat_mic')), findsOneWidget);
+    expect(find.byKey(const Key('chat_speaker')), findsOneWidget);
+
+    await tapVisible(tester, find.byKey(const Key('chat_sug_1')));
+    expect(find.text(mn('ai.err.network')), findsOneWidget);
+    ai.error = null;
+    await tapVisible(tester, find.byKey(const Key('chat_retry')));
+    expect(find.text(ai.reply), findsOneWidget);
   });
 }

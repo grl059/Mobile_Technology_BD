@@ -63,6 +63,11 @@ abstract final class AppIcons {
 
   // Чимэглэл, карт (дүүргэлттэй)
   static const IconData lotus = IconData(0xe6cc, fontFamily: _fill);
+  static const IconData microphone = IconData(0xe326, fontFamily: _fill);
+  static const IconData stop = IconData(0xe46c, fontFamily: _fill);
+  static const IconData speakerHigh = IconData(0xe44a, fontFamily: _regular);
+  static const IconData speakerSlash = IconData(0xe45a, fontFamily: _regular);
+  static const IconData chatDots = IconData(0xe16c, fontFamily: _fill);
   static const IconData sparkle = IconData(0xe6a2, fontFamily: _fill);
   static const IconData quotes = IconData(0xe660, fontFamily: _fill);
   static const IconData flame = IconData(0xe624, fontFamily: _fill);

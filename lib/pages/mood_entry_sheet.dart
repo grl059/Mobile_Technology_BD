@@ -7,7 +7,7 @@ import '../core/core.dart';
 import '../models/models.dart';
 import '../state/app_scope.dart';
 import '../widgets/widgets.dart';
-import 'breathing_tip.dart';
+import 'ai_chat_page.dart';
 
 /// Өдрийн мэдрэмж тэмдэглэх (эсвэл засах) доод цонх.
 /// [date] өгөхгүй бол өнөөдрийг ашиглана.
@@ -79,9 +79,12 @@ class _MoodEntrySheetState extends State<MoodEntrySheet> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
 
-    // Сөрөг мэдрэмж бол амьсгалын дасгалын текстэн зөвлөмж гаргана.
-    if (isHardMood(mood)) {
-      showBreathingTip(navigator.context, mood);
+    // Сөрөг мэдрэмж бол AI чат нээгдэж, тэмдэглэлд шууд хариулна.
+    final saved = app.entryFor(widget.date);
+    if (isHardMood(mood) && app.aiActive && saved != null) {
+      unawaited(navigator.push<void>(
+        MaterialPageRoute<void>(builder: (_) => AiChatPage(initialEntry: saved)),
+      ));
     }
   }
 

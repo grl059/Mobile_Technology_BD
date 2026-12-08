@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import '../core/core.dart';
+import '../models/models.dart';
 import '../state/ai_chat_controller.dart';
 import '../state/ai_service.dart';
 import '../widgets/widgets.dart';
@@ -15,7 +16,10 @@ import '../widgets/widgets.dart';
 /// AI-тай чатлах дэлгэц: бичих эсвэл дуугаар ярих. Түүх зөвхөн хуудас
 /// нээлттэй байх хугацаанд санах ойд хадгалагдана.
 class AiChatPage extends StatefulWidget {
-  const AiChatPage({super.key});
+  const AiChatPage({this.initialEntry, super.key});
+
+  /// Өгвөл чат нээгдмэгц энэ бүртгэлээс үүссэн эхний мессежийг илгээнэ.
+  final MoodEntry? initialEntry;
 
   @override
   State<AiChatPage> createState() => _AiChatPageState();
@@ -63,6 +67,14 @@ class _AiChatPageState extends State<AiChatPage> with SingleTickerProviderStateM
     );
     chat.addListener(_onChanged);
     _chat = chat;
+    // Эхний мессежийг зөвхөн нэг удаа (хуудас үүсэх үед) илгээнэ.
+    final entry = widget.initialEntry;
+    if (entry != null) {
+      final seed = buildMoodChatSeed(entry, context.s);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(chat.send(seed));
+      });
+    }
   }
 
   @override

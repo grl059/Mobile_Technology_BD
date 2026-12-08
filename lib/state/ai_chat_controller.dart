@@ -3,9 +3,29 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../core/dates.dart';
+import '../core/l10n.dart';
 import '../models/models.dart';
 import 'ai_service.dart';
 import 'voice_service.dart';
+
+/// Бүртгэлийн тэмдэглэлээс чатын эхний мессеж (хэрэглэгч өөрөө ярьж буй
+/// хэлбэрээр): мэдрэмж, тэмдэглэл, шошго. Өнөөдрийнх биш бол огноотой.
+String buildMoodChatSeed(MoodEntry e, S s, {DateTime? now}) {
+  final mood = s(e.mood.labelKey).toLowerCase();
+  final isToday = sameDay(e.date, now ?? DateTime.now());
+  final b = StringBuffer(
+    isToday
+        ? s.f('chat.seed.today', {'mood': mood})
+        : s.f('chat.seed.past', {'date': s.shortDate(e.date), 'mood': mood}),
+  );
+  final note = e.note.trim();
+  if (note.isNotEmpty) b.write(' $note');
+  if (e.tags.isNotEmpty) {
+    final tags = e.tags.map((t) => s('tag.$t').toLowerCase()).join(', ');
+    b.write(' ${s.f('chat.seed.tags', {'tags': tags})}');
+  }
+  return b.toString();
+}
 
 /// Чатад өгөх "ар талын" мэдээлэл: нэр, сүүлийн [limit] бүртгэл
 /// (огноо, мэдрэмж, шошго, богино тэмдэглэл).

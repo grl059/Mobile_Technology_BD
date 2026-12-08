@@ -6,7 +6,6 @@ import 'package:mood_tracker/core/palette.dart';
 import 'package:mood_tracker/models/models.dart';
 import 'package:mood_tracker/state/achievements.dart';
 import 'package:mood_tracker/state/app_state.dart';
-import 'package:mood_tracker/state/breathing.dart';
 import 'package:mood_tracker/state/stats.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -446,14 +445,6 @@ void main() {
     });
   });
 
-  group('Амьсгалын зөвлөмж', () {
-    test('аргуудын үе шат', () {
-      expect(relaxBreathing.steps.map((e) => e.seconds), [4, 6]);
-      expect(boxBreathing.steps.length, 4);
-      expect(boxBreathing.pattern, '4-4-4-4');
-    });
-  });
-
   group('Орчуулга', () {
     test('түлхүүр бүр 2 хэлтэй, хоосон биш', () {
       for (final entry in kStrings.entries) {
@@ -478,9 +469,6 @@ void main() {
         expect(kStrings.containsKey('ach.$id'), isTrue, reason: id);
         expect(kStrings.containsKey('ach.$id.d'), isTrue, reason: id);
         expect(mn('ach.$id'), isNot('ach.$id'));
-      }
-      for (final t in [relaxBreathing, boxBreathing]) {
-        expect(kStrings.containsKey(t.titleKey), isTrue, reason: t.id);
       }
       expect(kStrings.containsKey('notif.badge.title'), isTrue);
       expect(kStrings.containsKey('notif.badge.body'), isTrue);

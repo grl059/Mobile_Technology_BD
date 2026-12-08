@@ -84,17 +84,49 @@ void main() {
     expect(state.notifications.any((n) => n.type == 'badge'), isTrue);
   });
 
-  testWidgets('сөрөг мэдрэмж хадгалахад амьсгалын зөвлөмж гарна', (tester) async {
-    await startRegistered(tester);
+  testWidgets('сөрөг мэдрэмж хадгалахад AI чат нээгдэж, тэмдэглэлд хариулна', (tester) async {
+    final ai = FakeAiService(reply: 'Би сонсож байна');
+    await startRegistered(tester, ai: ai, voice: FakeVoiceService(available: false));
+
+    await tapVisible(tester, find.byKey(const Key('home_add_mood')));
+    await tapVisible(tester, find.text(mn('mood.sad')));
+    await tester.enterText(find.byType(TextField), 'Шалгалт муу өгсөн');
+    await tapVisible(tester, find.byKey(const Key('mood_save')));
+
+    expect(find.text(mn('chat.title')), findsOneWidget);
+    expect(ai.chatCalls.length, 1);
+    final first = ai.chatCalls.single.first;
+    expect(first.isUser, isTrue);
+    expect(first.text, contains('Шалгалт муу өгсөн'));
+    expect(find.text('Би сонсож байна'), findsOneWidget);
+    expect(find.byKey(const Key('tip_later')), findsNothing);
+    expect(find.byKey(const Key('home_breathing_tip')), findsNothing);
+  });
+
+  testWidgets('эерэг мэдрэмж хадгалахад чат нээгдэхгүй', (tester) async {
+    final ai = FakeAiService();
+    await startRegistered(tester, ai: ai);
+
+    await tapVisible(tester, find.byKey(const Key('home_add_mood')));
+    await tapVisible(tester, find.text(mn('mood.happy')));
+    await tapVisible(tester, find.byKey(const Key('mood_save')));
+
+    expect(find.text(mn('chat.title')), findsNothing);
+    expect(ai.chatCalls, isEmpty);
+  });
+
+  testWidgets('AI боломжгүй үед сөрөг мэдрэмж: чат ч, зөвлөмж ч гарахгүй', (tester) async {
+    final ai = FakeAiService(available: false);
+    final state = await startRegistered(tester, ai: ai);
 
     await tapVisible(tester, find.byKey(const Key('home_add_mood')));
     await tapVisible(tester, find.text(mn('mood.sad')));
     await tapVisible(tester, find.byKey(const Key('mood_save')));
 
-    expect(find.byKey(const Key('tip_later')), findsOneWidget);
-    await tapVisible(tester, find.byKey(const Key('tip_later')));
-    expect(find.byKey(const Key('home_breathing_tip')), findsOneWidget);
-    expect(find.byKey(const Key('home_breathing')), findsNothing);
+    expect(state.entryFor(DateTime.now())?.mood, MoodType.sad);
+    expect(find.text(mn('chat.title')), findsNothing);
+    expect(find.byKey(const Key('tip_later')), findsNothing);
+    expect(ai.chatCalls, isEmpty);
   });
 
   testWidgets('нүүрийн чат товч зөвхөн AI боломжтой үед харагдаж, чат нээнэ', (tester) async {

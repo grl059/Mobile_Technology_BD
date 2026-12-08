@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mood_tracker/core/l10n.dart';
 import 'package:mood_tracker/models/models.dart';
 import 'package:mood_tracker/state/ai_chat_controller.dart';
 import 'package:mood_tracker/state/ai_service.dart';
@@ -149,5 +150,52 @@ void main() {
     expect(ctx, contains('Ядарсан'));
     expect(ctx, isNot(contains('2026-11-02')));
     expect('- 2026'.allMatches(ctx).length, 7);
+  });
+
+  group('buildMoodChatSeed', () {
+    final today = DateTime(2026, 12, 8);
+    MoodEntry entry({DateTime? date, String note = '', List<String> tags = const []}) =>
+        MoodEntry(
+          date: date ?? today,
+          mood: MoodType.sad,
+          note: note,
+          tags: tags,
+          updatedAt: today,
+        );
+
+    test('mn: тэмдэглэл, шошготой', () {
+      final text = buildMoodChatSeed(
+        entry(note: ' Шалгалт муу өгсөн ', tags: const ['work', 'family']),
+        const S('mn'),
+        now: today,
+      );
+      expect(text, 'Өнөөдөр би гунигтай байна. Шалгалт муу өгсөн Холбоотой: ажил, гэр бүл.');
+    });
+
+    test('en: тэмдэглэл, шошготой', () {
+      final text = buildMoodChatSeed(
+        entry(note: 'Bad exam', tags: const ['work']),
+        const S('en'),
+        now: today,
+      );
+      expect(text, 'Today I feel sad. Bad exam Related: work.');
+    });
+
+    test('тэмдэглэлгүй бол зөвхөн мэдрэмжийн өгүүлбэр', () {
+      expect(buildMoodChatSeed(entry(), const S('mn'), now: today), 'Өнөөдөр би гунигтай байна.');
+      expect(buildMoodChatSeed(entry(), const S('en'), now: today), 'Today I feel sad.');
+    });
+
+    test('өнгөрсөн өдөр огноотой', () {
+      final past = entry(date: DateTime(2026, 12, 5), note: 'Ядарсан');
+      expect(
+        buildMoodChatSeed(past, const S('mn'), now: today),
+        '12 сарын 5-нд би гунигтай байсан. Ядарсан',
+      );
+      expect(
+        buildMoodChatSeed(past, const S('en'), now: today),
+        'On Dec 5 I felt sad. Ядарсан',
+      );
+    });
   });
 }

@@ -53,6 +53,10 @@ extension MoodTypeX on MoodType {
   }
 }
 
+/// Сөрөг мэдрэмж (гунигтай, ууртай) мөн эсэх.
+bool isHardMood(MoodType? mood) =>
+    mood == MoodType.sad || mood == MoodType.angry;
+
 /// Тэмдэглэлд хавсаргах боломжтой шошгууд.
 const List<String> moodTags = [
   'family',

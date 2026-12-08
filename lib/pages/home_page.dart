@@ -6,7 +6,6 @@ import '../widgets/ai_feedback_card.dart';
 import '../widgets/widgets.dart';
 import 'achievements_page.dart';
 import 'ai_chat_page.dart';
-import 'breathing_tip.dart';
 import 'companion_sheet.dart';
 import 'mood_entry_sheet.dart';
 import 'notifications_page.dart';
@@ -127,10 +126,6 @@ class HomePage extends StatelessWidget {
         if (todayEntry != null && app.aiActive) ...[
           const SizedBox(height: 16),
           AiFeedbackCard(date: today),
-        ],
-        if (isHardMood(todayEntry?.mood)) ...[
-          const SizedBox(height: 16),
-          BreathingTipCard(mood: todayEntry!.mood),
         ],
         const SizedBox(height: 26),
         SectionHeading(

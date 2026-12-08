@@ -31,6 +31,28 @@ class AiMessage {
 
   bool get isUser => role == 'user';
 
+  /// Cloud Firestore-д хадгалах хэлбэр: зөвхөн харагдах текст. Thinking блок,
+  /// signature хадгалахгүй тул Gemini, Claude хоёрын аль алинд нь дахин ашиглагдана.
+  Map<String, dynamic> toStored(int createdAt) => {
+        'role': role,
+        'text': text,
+        'createdAt': createdAt,
+      };
+
+  /// [toStored]-ийн эсрэг. Танигдахгүй эсвэл хоосон бол null.
+  static AiMessage? fromStored(Map<String, dynamic> json) {
+    final role = json['role'];
+    final text = json['text'];
+    if (text is! String || text.trim().isEmpty) return null;
+    if (role == 'user') return AiMessage.user(text);
+    if (role == 'assistant') {
+      return AiMessage.assistant([
+        {'type': 'text', 'text': text},
+      ]);
+    }
+    return null;
+  }
+
   /// Харуулах текст: зөвхөн `text` блокуудыг нэгтгэнэ.
   String get text => joinText(content);
 

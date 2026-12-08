@@ -13,8 +13,8 @@ import '../state/ai_chat_controller.dart';
 import '../state/ai_service.dart';
 import '../widgets/widgets.dart';
 
-/// AI-тай чатлах дэлгэц: бичих эсвэл дуугаар ярих. Түүх зөвхөн хуудас
-/// нээлттэй байх хугацаанд санах ойд хадгалагдана.
+/// AI-тай чатлах дэлгэц: бичих эсвэл дуугаар ярих. Чатын түүх Cloud
+/// Firestore-д (`users/{uid}/chat`) хадгалагдаж, хуудас нээгдэхэд сэргэнэ.
 class AiChatPage extends StatefulWidget {
   const AiChatPage({this.initialEntry, super.key});
 
@@ -39,6 +39,7 @@ class _AiChatPageState extends State<AiChatPage> with SingleTickerProviderStateM
   final List<String> _tempFiles = [];
 
   bool _recording = false;
+  bool _loadingHistory = true;
   Timer? _recordTimer;
   int _lastCount = 0;
   bool _lastBusy = false;
@@ -64,17 +65,46 @@ class _AiChatPageState extends State<AiChatPage> with SingleTickerProviderStateM
         name: app.user?.firstName,
       ),
       onAudio: _play,
+      onMessage: app.saveChatMessage,
+      onClear: app.clearChatHistory,
     );
     chat.addListener(_onChanged);
     _chat = chat;
-    // Эхний мессежийг зөвхөн нэг удаа (хуудас үүсэх үед) илгээнэ.
+    // Бүртгэлээс нээгдсэн бол эхний мессежийг түүх ачаалагдсаны дараа
+    // (AI өмнөх яриаг мэдэж байхаар) зөвхөн нэг удаа илгээнэ.
     final entry = widget.initialEntry;
-    if (entry != null) {
-      final seed = buildMoodChatSeed(entry, context.s);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(chat.send(seed));
-      });
-    }
+    final seed = entry == null ? null : buildMoodChatSeed(entry, context.s);
+    unawaited(_loadHistory(app.loadChatHistory, seed: seed));
+  }
+
+  /// Firestore-оос өмнөх чатыг уншина (интернэтгүй бол Firestore-ийн кэшээс).
+  Future<void> _loadHistory(
+    Future<List<AiMessage>> Function() load, {
+    String? seed,
+  }) async {
+    List<AiMessage> saved = const [];
+    try {
+      saved = await load();
+    } catch (_) {}
+    if (!mounted) return;
+    _c.restore(saved);
+    setState(() => _loadingHistory = false);
+    if (seed != null) unawaited(_c.send(seed));
+  }
+
+  Future<void> _confirmClear() async {
+    final s = context.s;
+    final ok = await confirmDialog(
+      context,
+      title: s('chat.clearTitle'),
+      message: s('chat.clearMessage'),
+      confirmLabel: s('common.delete'),
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    unawaited(_stopPlayback());
+    await _c.clearHistory();
+    if (mounted) showSnack(context, s('chat.cleared'));
   }
 
   @override
@@ -266,6 +296,15 @@ class _AiChatPageState extends State<AiChatPage> with SingleTickerProviderStateM
                           ],
                         ),
                       ),
+                      if (messages.isNotEmpty && !c.busy) ...[
+                        const SizedBox(width: 12),
+                        RoundButton(
+                          key: const Key('chat_clear'),
+                          icon: AppIcons.trash,
+                          tooltip: s('chat.clear'),
+                          onTap: () => unawaited(_confirmClear()),
+                        ),
+                      ],
                       if (c.voice.isAvailable) ...[
                         const SizedBox(width: 12),
                         RoundButton(
@@ -283,7 +322,9 @@ class _AiChatPageState extends State<AiChatPage> with SingleTickerProviderStateM
                 ),
                 Expanded(
                   child: messages.isEmpty && !c.busy && c.error == null
-                      ? _EmptyChat(name: name, onPick: _sendSuggestion)
+                      ? (_loadingHistory
+                          ? const SizedBox.shrink()
+                          : _EmptyChat(name: name, onPick: _sendSuggestion))
                       : ListView(
                           controller: _scroll,
                           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),

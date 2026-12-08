@@ -5,6 +5,7 @@ import 'package:mood_tracker/core/l10n_strings.dart';
 import 'package:mood_tracker/core/palette.dart';
 import 'package:mood_tracker/models/models.dart';
 import 'package:mood_tracker/state/achievements.dart';
+import 'package:mood_tracker/state/ai_service.dart';
 import 'package:mood_tracker/state/app_state.dart';
 import 'package:mood_tracker/state/stats.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -442,6 +443,68 @@ void main() {
       expect(phone2.entryFor(today)?.note, 'сайхан');
       // SQLite (энд MemoryStore)-д ч хадгалагдсан
       expect(store.entries.values.single.length, 1);
+    });
+
+    test('AI чатын түүх Firestore-д зөвхөн текстээр хадгалагдаж, сэргэнэ', () async {
+      final state = await registeredState();
+      final uid = auth.currentUid!;
+      expect(await state.loadChatHistory(), isEmpty);
+
+      state.saveChatMessage(AiMessage.user('Өнөөдөр ядарлаа'));
+      state.saveChatMessage(AiMessage.assistant([
+        {'type': 'thinking', 'thinking': 'нууц бодол', 'signature': 'sig'},
+        {'type': 'text', 'text': 'Амрах цаг гаргаарай.'},
+      ]));
+      state.saveChatMessage(AiMessage.user('   ')); // хоосон бол хадгалахгүй
+      await settle();
+
+      final rows = cloud.chats[uid]!;
+      expect(rows.map((r) => r['role']), ['user', 'assistant']);
+      expect(rows.last['text'], 'Амрах цаг гаргаарай.');
+      expect(rows.last.keys, unorderedEquals(['role', 'text', 'createdAt']));
+      expect((rows.last['createdAt'] as int) > (rows.first['createdAt'] as int), isTrue);
+
+      final loaded = await state.loadChatHistory();
+      expect(loaded.map((m) => m.role), ['user', 'assistant']);
+      expect(loaded.first.text, 'Өнөөдөр ядарлаа');
+      expect(loaded.last.text, 'Амрах цаг гаргаарай.');
+      expect(loaded.last.content.single['type'], 'text');
+
+      await state.clearChatHistory();
+      expect(cloud.chats[uid], isNull);
+      expect(await state.loadChatHistory(), isEmpty);
+    });
+
+    test('чатын түүх сүүлийн 50 мессежээр хязгаарлагдана', () async {
+      final state = await registeredState();
+      for (var i = 0; i < 60; i++) {
+        state.saveChatMessage(i.isEven ? AiMessage.user('асуулт $i') : AiMessage.assistant([
+          {'type': 'text', 'text': 'хариу $i'},
+        ]));
+      }
+      await settle();
+      final loaded = await state.loadChatHistory();
+      expect(loaded.length, AppState.chatHistoryLimit);
+      expect(loaded.first.text, 'асуулт 10');
+      expect(loaded.last.text, 'хариу 59');
+    });
+
+    test('«Өгөгдлөө устгах» чатын түүхийг ч устгана, гарсны дараа хадгалахгүй', () async {
+      final state = await registeredState();
+      final uid = auth.currentUid!;
+      state.saveChatMessage(AiMessage.user('сайн уу'));
+      await settle();
+      expect(cloud.chats[uid], hasLength(1));
+
+      state.clearAllData();
+      await settle();
+      expect(cloud.chats[uid], isNull);
+
+      state.logout();
+      state.saveChatMessage(AiMessage.user('нэвтрээгүй'));
+      await settle();
+      expect(cloud.chats[uid], isNull);
+      expect(await state.loadChatHistory(), isEmpty);
     });
   });
 

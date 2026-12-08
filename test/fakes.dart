@@ -149,6 +149,27 @@ class FakeCloudStore extends CloudStore {
   Future<void> deleteAllEntries(String uid) async {
     data.remove(uid);
   }
+
+  /// uid -> чатын мессежүүд (Firestore дахь `users/{uid}/chat`).
+  final Map<String, List<Map<String, dynamic>>> chats = {};
+
+  @override
+  Future<List<Map<String, dynamic>>?> fetchChat(String uid, {required int limit}) async {
+    final all = [...(chats[uid] ?? const <Map<String, dynamic>>[])]
+      ..sort((a, b) => (a['createdAt'] as int).compareTo(b['createdAt'] as int));
+    final from = all.length > limit ? all.length - limit : 0;
+    return [for (final m in all.sublist(from)) Map<String, dynamic>.of(m)];
+  }
+
+  @override
+  Future<void> addChatMessage(String uid, Map<String, dynamic> json) async {
+    chats.putIfAbsent(uid, () => []).add(Map<String, dynamic>.of(json));
+  }
+
+  @override
+  Future<void> clearChat(String uid) async {
+    chats.remove(uid);
+  }
 }
 
 /// Claude-ийн оронд тогтмол хариу өгөх хуурамч хувилбар (дуудлагыг тэмдэглэнэ).

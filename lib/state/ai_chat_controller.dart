@@ -55,8 +55,12 @@ String buildChatContext(
   return b.toString().trim();
 }
 
-/// AI-тай чатын төлөв (санах ойд). Түүх зөвхөн ӨСДӨГ: хэрэглэгчийн мессеж,
-/// туслахын түүхий хариу ([AiReply.content]) хэвээр хадгалагдана.
+/// AI-тай чатын төлөв. Түүх зөвхөн ӨСДӨГ: хэрэглэгчийн мессеж, туслахын
+/// түүхий хариу ([AiReply.content]) хэвээр хадгалагдана.
+///
+/// Хадгалалт: шинэ мессеж бүрийг [onMessage]-ээр гадагш (AppState → Cloud
+/// Firestore) дамжуулж, хуудас нээгдэхэд [restore]-оор өмнөх түүхийг сэргээнэ.
+/// AI руу зөвхөн сүүлийн [maxContextMessages] мессежийг илгээнэ.
 /// Widget-гүйгээр тестлэхийн тулд аудио тоглуулалтыг [onAudio]-оор дамжуулна.
 class AiChatController extends ChangeNotifier {
   AiChatController({
@@ -66,6 +70,9 @@ class AiChatController extends ChangeNotifier {
     this.context = '',
     bool? speakerOn,
     this.onAudio,
+    this.onMessage,
+    this.onClear,
+    this.maxContextMessages = 20,
   }) : speakerOn = (speakerOn ?? true) && voice.isAvailable;
 
   final AiService ai;
@@ -78,6 +85,15 @@ class AiChatController extends ChangeNotifier {
 
   /// Синтезлэгдсэн mp3 байтыг тоглуулах callback (хуудас тоглуулна).
   final Future<void> Function(Uint8List bytes)? onAudio;
+
+  /// Түүхэнд шинэ мессеж (хэрэглэгчийн эсвэл туслахын) нэмэгдэх бүрт дуудагдана.
+  final void Function(AiMessage message)? onMessage;
+
+  /// [clearHistory] үед хадгалсан түүхийг устгана.
+  final Future<void> Function()? onClear;
+
+  /// Нэг хүсэлтэд AI руу илгээх мессежийн дээд тоо (хариу хурдан, зардал бага).
+  final int maxContextMessages;
 
   final List<AiMessage> _history = [];
   bool _busy = false;
@@ -114,6 +130,40 @@ class AiChatController extends ChangeNotifier {
     _voiceError = null;
   }
 
+  /// Хадгалсан түүхийг одоогийн мессежүүдийн өмнө нэмнэ (хуудас нээгдэхэд).
+  /// Түүх ачаалагдаж байх хооронд илгээсэн мессеж дараалал алдагдахгүй.
+  void restore(List<AiMessage> saved) {
+    if (_disposed || saved.isEmpty) return;
+    _history.insertAll(0, saved);
+    notifyListeners();
+  }
+
+  /// Чатын түүхийг цэвэрлэнэ (санах ой ба [onClear]-ээр хадгалсан хуулбар).
+  Future<void> clearHistory() async {
+    if (_busy) return;
+    _history.clear();
+    _error = null;
+    _pendingAudio = null;
+    notifyListeners();
+    await onClear?.call();
+  }
+
+  void _add(AiMessage message) {
+    _history.add(message);
+    onMessage?.call(message);
+  }
+
+  /// AI руу илгээх хэсэг: сүүлийн [maxContextMessages] мессеж, хэрэглэгчийн
+  /// мессежээр эхэлнэ.
+  List<AiMessage> _contextWindow() {
+    if (_history.length <= maxContextMessages) return List.of(_history);
+    var start = _history.length - maxContextMessages;
+    while (start < _history.length - 1 && !_history[start].isUser) {
+      start++;
+    }
+    return _history.sublist(start);
+  }
+
   @override
   void notifyListeners() {
     if (!_disposed) super.notifyListeners();
@@ -132,7 +182,7 @@ class AiChatController extends ChangeNotifier {
     _busy = true;
     _error = null;
     _pendingAudio = null;
-    _history.add(AiMessage.user(t));
+    _add(AiMessage.user(t));
     notifyListeners();
     await _ask();
   }
@@ -174,7 +224,7 @@ class AiChatController extends ChangeNotifier {
       return;
     }
     _pendingAudio = null;
-    _history.add(AiMessage.user(res.value!));
+    _add(AiMessage.user(res.value!));
     notifyListeners();
     await _ask();
   }
@@ -182,13 +232,13 @@ class AiChatController extends ChangeNotifier {
   /// Түүхийн сүүлийн хэрэглэгчийн мессежид хариу авна.
   Future<void> _ask() async {
     final reply = await ai.chat(
-      history: List.of(_history),
+      history: _contextWindow(),
       context: context,
       language: language,
     );
     if (reply.ok) {
       // Түүхий content-ийг (thinking блоктой) хэвээр хадгална.
-      _history.add(AiMessage.assistant(reply.content));
+      _add(AiMessage.assistant(reply.content));
     } else {
       _error = reply.error ?? 'ai.err.network';
     }

@@ -1,11 +1,22 @@
 rules_version = '2';
 
 // Mindful: хэрэглэгч бүр зөвхөн өөрийн тэмдэглэлийг унших, бичих эрхтэй.
-// Бүтэц: users/{uid}/entries/{yyyy-MM-dd}
+// Бүтэц: users/{uid}/entries/{yyyy-MM-dd}, users/{uid}/chat/{messageId}
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid}/entries/{date} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // AI чатын түүх: users/{uid}/chat/{messageId} = {role, text, createdAt}
+    match /users/{uid}/chat/{messageId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['role', 'text', 'createdAt'])
+        && request.resource.data.role in ['user', 'assistant']
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 20000
+        && request.resource.data.createdAt is int;
     }
   }
 }

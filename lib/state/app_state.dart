@@ -97,6 +97,36 @@ class AppState extends ChangeNotifier {
   AiService get ai => _ai;
   VoiceService get voice => _voice;
 
+  /// Чат нээгдэхэд Firestore-оос уншиж харуулах мессежийн дээд тоо.
+  static const int chatHistoryLimit = 50;
+  int _lastChatAt = 0;
+
+  /// AI чатын хадгалсан түүх (Cloud Firestore, `users/{uid}/chat`).
+  /// Нэвтрээгүй, интернэтгүй эсвэл түүх байхгүй бол хоосон жагсаалт.
+  Future<List<AiMessage>> loadChatHistory() async {
+    final uid = _auth.currentUid;
+    if (uid == null) return const [];
+    final rows = await _cloud.fetchChat(uid, limit: chatHistoryLimit);
+    if (rows == null) return const [];
+    return rows.map(AiMessage.fromStored).whereType<AiMessage>().toList();
+  }
+
+  /// Чатын нэг мессежийг Firestore-д нэмнэ. `createdAt` нь дарааллыг хадгалахын
+  /// тулд үргэлж өснө (нэг миллисекундэд хоёр мессеж ирсэн ч).
+  void saveChatMessage(AiMessage message) {
+    final uid = _auth.currentUid;
+    if (uid == null || message.text.trim().isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _lastChatAt = now > _lastChatAt ? now : _lastChatAt + 1;
+    unawaited(_cloud.addChatMessage(uid, message.toStored(_lastChatAt)));
+  }
+
+  /// Чатын бүх түүхийг Firestore-оос устгана.
+  Future<void> clearChatHistory() async {
+    final uid = _auth.currentUid;
+    if (uid != null) await _cloud.clearChat(uid);
+  }
+
   /// AI туслахын тохиргоо (хэрэглэгч бүрийн). Анхны утга: асаалттай.
   bool aiEnabled = true;
 
@@ -504,7 +534,10 @@ class AppState extends ChangeNotifier {
     _entries.clear(); // `= {}` биш, _store-той холбоо тасрахгүй
     _db.deleteAllEntries(user!.id);
     final uid = _auth.currentUid;
-    if (uid != null) _cloud.deleteAllEntries(uid);
+    if (uid != null) {
+      _cloud.deleteAllEntries(uid);
+      _cloud.clearChat(uid);
+    }
     notifications = [];
     _dismissed = {};
     _resetProgress();

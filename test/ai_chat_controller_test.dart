@@ -198,4 +198,85 @@ void main() {
       );
     });
   });
+
+  group('Чатын түүх хадгалах', () {
+    test('restore өмнөх түүхийг эхэнд нэмж, шинэ мессежүүдийг onMessage-ээр дамжуулна', () async {
+      final ai = FakeAiService(reply: 'Би энд байна');
+      final saved = <AiMessage>[];
+      final c = AiChatController(
+        ai: ai,
+        voice: FakeVoiceService(available: false),
+        language: 'mn',
+        onMessage: saved.add,
+      );
+      c.restore([
+        AiMessage.user('Өчигдөр'),
+        AiMessage.assistant([
+          {'type': 'text', 'text': 'Өчигдрийн хариу'},
+        ]),
+      ]);
+      expect(saved, isEmpty); // сэргээсэн мессежийг дахин хадгалахгүй
+
+      await c.send('Өнөөдөр');
+      expect(c.history.map((m) => m.text), ['Өчигдөр', 'Өчигдрийн хариу', 'Өнөөдөр', 'Би энд байна']);
+      expect(saved.map((m) => m.role), ['user', 'assistant']);
+      expect(saved.map((m) => m.text), ['Өнөөдөр', 'Би энд байна']);
+      // AI өмнөх яриаг мэдэж хариулна
+      expect(ai.chatCalls.last.length, 3);
+    });
+
+    test('алдаатай хүсэлтийн дараа retry хэрэглэгчийн мессежийг давхар хадгалахгүй', () async {
+      final ai = FakeAiService(error: 'ai.err.network');
+      final saved = <AiMessage>[];
+      final c = AiChatController(
+        ai: ai,
+        voice: FakeVoiceService(available: false),
+        language: 'mn',
+        onMessage: saved.add,
+      );
+      await c.send('Сайн уу');
+      ai.error = null;
+      await c.retry();
+      expect(saved.map((m) => m.role), ['user', 'assistant']);
+    });
+
+    test('AI руу зөвхөн сүүлийн мессежүүдийг, хэрэглэгчийнхээр эхлүүлж илгээнэ', () async {
+      final ai = FakeAiService(reply: 'ok');
+      final c = AiChatController(
+        ai: ai,
+        voice: FakeVoiceService(available: false),
+        language: 'mn',
+        maxContextMessages: 4,
+      );
+      c.restore([
+        for (var i = 0; i < 6; i++)
+          i.isEven
+              ? AiMessage.user('a$i')
+              : AiMessage.assistant([
+                  {'type': 'text', 'text': 'b$i'},
+                ]),
+      ]);
+      await c.send('шинэ');
+      final sent = ai.chatCalls.last;
+      expect(sent.length, lessThanOrEqualTo(4));
+      expect(sent.first.isUser, isTrue);
+      expect(sent.last.text, 'шинэ');
+      expect(c.history.length, 8); // дэлгэц дээр бүх түүх хэвээр
+    });
+
+    test('clearHistory түүхийг цэвэрлэж, onClear дуудна', () async {
+      var cleared = 0;
+      final c = AiChatController(
+        ai: FakeAiService(),
+        voice: FakeVoiceService(available: false),
+        language: 'mn',
+        onClear: () async => cleared++,
+      );
+      await c.send('Сайн уу');
+      expect(c.history, isNotEmpty);
+      await c.clearHistory();
+      expect(c.history, isEmpty);
+      expect(cleared, 1);
+    });
+  });
 }

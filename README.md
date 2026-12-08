@@ -23,6 +23,7 @@
 |---|---|---|
 | Бүртгэл, мэдрэмжийн тэмдэглэл | `mindful.db` — `accounts`, `entries` хүснэгт | SQLite (sqflite), төхөөрөмж дээр |
 | Тэмдэглэлийн нөөц, синк | `users/{uid}/entries/{yyyy-MM-dd}` | **Cloud Firestore (NoSQL)** |
+| AI чатын түүх | `users/{uid}/chat/{autoId}` = `{role, text, createdAt}` | **Cloud Firestore (NoSQL)** |
 | Тохиргоо, тэмдэг, сорилт, сесс | `shared_preferences` | Түлхүүр-утга |
 | Нууц үг | Firebase Authentication | Апп дотор хадгалагдахгүй |
 
@@ -125,3 +126,8 @@ flutter test           # 52 unit + 7 widget тест
 4. Firestore → **Rules** таб дээр `firestore.rules` файлын агуулгыг хуулж, **Publish** дарах
 
 Firestore идэвхжээгүй эсвэл интернэтгүй үед апп зөвхөн SQLite-аар ажилласаар байна.
+
+AI чатын мессеж бүр `users/{uid}/chat`-д зөвхөн текстээр хадгалагдаж, чат нээгдэхэд сүүлийн 50 мессеж
+сэргэнэ (AI руу хүсэлт бүрт сүүлийн 20-ыг л илгээнэ). Чат хуудасны хогийн савны товч болон
+Тохиргоо → «Өгөгдлөө устгах» түүхийг устгана. `firestore.rules`-д чатын дүрэм нэмэгдсэн тул
+Console дээр дүрмээ дахин **Publish** хийнэ.

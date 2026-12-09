@@ -1,7 +1,7 @@
 # Mindful — мэдрэмж тэмдэглэгч апп
 
 Өдөр тутмын мэдрэмжээ хэдхэн товшилтоор тэмдэглэж, хуанли болон статистикаар
-хэв маягаа харах Flutter мобайл апп. F.ITM309 Мобайл технологи хичээлийн бие даалт.
+хэв маягаа харж, хэцүү үедээ AI-аас Монгол хэлээр дэмжлэг авах Flutter мобайл апп. F.ITM309 Мобайл технологи хичээлийн бие даалт.
 
 **Баг:** А.Гэрэл (B241940001) · Б.Мөнхзаяа (B241940022) · Г.Өлзийнаран (B241940069)
 **Удирдагч багш:** Н.Ганхуяг
@@ -37,15 +37,18 @@
 ```
 lib/
   main.dart, app.dart     эхлэл: Firebase, сэдэв, хэл, _RootGate
-  core/      (8)          өнгө, сэдэв, 396 текст × 2 хэл, огноо, аватар
+  core/      (8)          өнгө, сэдэв, 400 текст × 2 хэл, огноо, аватар
   models/    (7)          MoodEntry, UserAccount, Challenge, Companion…
-  state/     (9)          AppState (ChangeNotifier) + AppScope, AppDb (SQLite),
+  state/     (11)         AppState (ChangeNotifier) + AppScope, AppDb (SQLite),
                           CloudStore (Firestore), AuthBackend (Firebase Auth),
-                          AiService (Claude/Gemini), VoiceService (ElevenLabs), AiChatController
+                          AiService (Claude), GeminiAiService, VoiceService (ElevenLabs),
+                          AiChatController, тэмдэг, статистик
   pages/     (17)         дэлгэц ба доод цонхнууд
   widgets/   (12)         карт, график, MoodFace, AnimalAvatar…
-test/                     52 unit + 7 widget тест (Firebase, SQLite-ийн оронд fake)
+test/                     81 unit + 9 widget тест (Firebase, SQLite, AI-ийн оронд fake)
 firestore.rules           Firestore-ийн аюулгүй байдлын дүрэм
+poster/                   A3 постер (Figma скрипт) ба AI чатын дэлгэцийн зураг
+presentation/             Илтгэлийн слайд ба дэлгэцийн зургууд
 ```
 
 Дэлгэцүүд өгөгдөлд шууд хандахгүй: бүх өөрчлөлт `AppState`-ээр дамжина.
@@ -62,9 +65,10 @@ SQLite-ийг санах ойн хувилбараар сольдог.
 
 ### Чат ба дуут яриа
 
-Нүүр хуудсан дахь «AI-тай чатлах» картаас Claude эсвэл Gemini-тай чатлана (түүх зөвхөн хуудас
-нээлттэй байх хугацаанд санах ойд хадгалагдана; AI-д сүүлийн 7 бүртгэл, нэр
-өгөгдөнө). ElevenLabs түлхүүр тохируулсан бол микрофон ба чанга яригчийн товч
+Нүүр хуудсан дахь «AI-тай чатлах» картаас Claude эсвэл Gemini-тай чатлана. Гунигтай эсвэл
+ууртай мэдрэмж хадгалахад чат тэр тэмдэглэлээр автоматаар нээгдэнэ. Чатын түүх Cloud
+Firestore-д хадгалагдаж, дахин нээхэд сэргэнэ (доорх «Firebase тохиргоо»-г үзнэ үү);
+AI-д сүүлийн 7 бүртгэл, нэр өгөгдөнө. ElevenLabs түлхүүр тохируулсан бол микрофон ба чанга яригчийн товч
 гарч, дуугаар ярьж (Scribe `scribe_v3`, хэл `mon`/`eng`) хариуг дуугаар
 сонсож болно (TTS `eleven_v4_turbo`, Монгол хэлийг зөвхөн v4/v3 загвар дэмждэг).
 Бичлэг ихдээ 60 секунд. Түлхүүргүй бол зөвхөн бичгээр чатлана.
@@ -115,7 +119,7 @@ Gemini-ийн үнэгүй хувилбарт Google илгээсэн өгөгд
 ```bash
 flutter pub get
 flutter run            # Android утас эсвэл emulator (sqflite веб дээр ажиллахгүй)
-flutter test           # 52 unit + 7 widget тест
+flutter test           # 90 тест (81 unit + 9 widget)
 ```
 
 ### Firebase тохиргоо (нэг удаа)
@@ -123,11 +127,15 @@ flutter test           # 52 unit + 7 widget тест
 1. `flutterfire configure --project=mindful-b241940022` (`lib/firebase_options.dart` үүснэ)
 2. Firebase Console → **Authentication** → Sign-in method → **Email/Password**-ийг идэвхжүүлэх
 3. Firebase Console → **Firestore Database** → **Create database** (production mode)
-4. Firestore → **Rules** таб дээр `firestore.rules` файлын агуулгыг хуулж, **Publish** дарах
+4. Аюулгүй байдлын дүрмийг байршуулах (`firebase.json` нь `firestore.rules`-ийг заадаг):
+   ```bash
+   firebase deploy --only firestore:rules --project mindful-b241940022
+   ```
+   эсвэл Firestore → **Rules** таб дээр `firestore.rules`-ийн агуулгыг хуулж **Publish** дарна.
 
 Firestore идэвхжээгүй эсвэл интернэтгүй үед апп зөвхөн SQLite-аар ажилласаар байна.
 
 AI чатын мессеж бүр `users/{uid}/chat`-д зөвхөн текстээр хадгалагдаж, чат нээгдэхэд сүүлийн 50 мессеж
 сэргэнэ (AI руу хүсэлт бүрт сүүлийн 20-ыг л илгээнэ). Чат хуудасны хогийн савны товч болон
-Тохиргоо → «Өгөгдлөө устгах» түүхийг устгана. `firestore.rules`-д чатын дүрэм нэмэгдсэн тул
-Console дээр дүрмээ дахин **Publish** хийнэ.
+Тохиргоо → «Өгөгдлөө устгах» түүхийг устгана. `firestore.rules`-ийн чатын дүрэм нь зөвхөн
+`role`, `text`, `createdAt` талбартай, 20 000 тэмдэгтээс ихгүй мессежийг зөвшөөрнө.

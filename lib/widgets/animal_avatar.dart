@@ -88,7 +88,6 @@ class _AnimalPainter extends CustomPainter {
     c.restore();
   }
 
-  /// Муур
   static void _cat(Canvas c) {
     c.drawPath(Path()..moveTo(21, 46)..lineTo(24, 15)..quadraticBezierTo(25, 10.5, 29, 12.5)..lineTo(47, 29)..close(), _fill(0xFFF6A65E));
     c.drawPath(Path()..moveTo(79, 46)..lineTo(76, 15)..quadraticBezierTo(75, 10.5, 71, 12.5)..lineTo(53, 29)..close(), _fill(0xFFF6A65E));
@@ -113,7 +112,6 @@ class _AnimalPainter extends CustomPainter {
     c.drawPath(Path()..moveTo(70.5, 68)..lineTo(80.5, 70.5), _line(0xFFC9874E, 1.4));
   }
 
-  /// Нохой
   static void _dog(Canvas c) {
     _oval(c, 50, 54, 27.5, 25.5, _fill(0xFFEBC79E));
     _oval(c, 61.5, 50.5, 8.5, 8, _fill(0xFFD19D68));
@@ -133,7 +131,6 @@ class _AnimalPainter extends CustomPainter {
     c.drawPath(Path()..moveTo(44.8, 65.6)..quadraticBezierTo(47.4, 69.4, 50, 66.2)..quadraticBezierTo(52.6, 69.4, 55.2, 65.6), _line(0xFF3B2F4A, 1.8));
   }
 
-  /// Туулай
   static void _rabbit(Canvas c) {
     _oval(c, 38.5, 25, 8, 21, _fill(0xFFFFFFFF), rotate: -9);
     _oval(c, 38.5, 25, 8, 21, _line(0xFFEED8E2, 1.5), rotate: -9);
@@ -153,7 +150,6 @@ class _AnimalPainter extends CustomPainter {
     c.drawPath(Path()..moveTo(46.6, 66)..quadraticBezierTo(48.3, 68.4, 50, 66)..quadraticBezierTo(51.7, 68.4, 53.4, 66), _line(0xFF3B2F4A, 1.8));
   }
 
-  /// Шувуу (дэгдээхий)
   static void _bird(Canvas c) {
     _oval(c, 25.5, 63, 7.5, 11.5, _fill(0xFFFFC93C), rotate: 28);
     _oval(c, 74.5, 63, 7.5, 11.5, _fill(0xFFFFC93C), rotate: -28);
@@ -171,7 +167,6 @@ class _AnimalPainter extends CustomPainter {
     c.drawPath(Path()..moveTo(45.6, 58.4)..lineTo(54.4, 58.4), _line(0xFFE07B1F, 1.2));
   }
 
-  /// Загас
   static void _fish(Canvas c) {
     c.drawCircle(Offset(80, 30), 4.2, _fill(0xB0FFFFFF));
     c.drawCircle(Offset(80, 30), 4.2, _line(0xFFA9DCE9, 1.2));
@@ -193,7 +188,6 @@ class _AnimalPainter extends CustomPainter {
     c.drawPath(Path()..moveTo(73.5, 58)..quadraticBezierTo(76, 60.6, 78.6, 57.6), _line(0xFF3B2F4A, 1.8));
   }
 
-  /// Эрвээхэй
   static void _butterfly(Canvas c) {
     c.drawPath(Path()..moveTo(46.5, 37)..quadraticBezierTo(43, 24, 35, 21), _line(0xFF6A4C93, 1.8));
     c.drawPath(Path()..moveTo(53.5, 37)..quadraticBezierTo(57, 24, 65, 21), _line(0xFF6A4C93, 1.8));
@@ -218,7 +212,6 @@ class _AnimalPainter extends CustomPainter {
     c.drawPath(Path()..moveTo(47.8, 51.5)..quadraticBezierTo(50, 54.02, 52.2, 51.5), _line(0xFF3B2F4A, 1.5));
   }
 
-  /// Морь
   static void _horse(Canvas c) {
     c.drawPath(Path()..moveTo(32, 35)..lineTo(30.5, 15.5)..quadraticBezierTo(31.5, 12, 35, 14)..lineTo(44, 28)..close(), _fill(0xFFB97D50));
     c.drawPath(Path()..moveTo(68, 35)..lineTo(69.5, 15.5)..quadraticBezierTo(68.5, 12, 65, 14)..lineTo(56, 28)..close(), _fill(0xFFB97D50));
@@ -238,7 +231,6 @@ class _AnimalPainter extends CustomPainter {
     c.drawPath(Path()..moveTo(46, 76)..quadraticBezierTo(50, 79.08, 54, 76), _line(0xFF3B2F4A, 1.6));
   }
 
-  /// Үхэр
   static void _cow(Canvas c) {
     c.drawPath(Path()..moveTo(34, 34)..quadraticBezierTo(25.5, 31, 26.5, 19.5)..quadraticBezierTo(32.5, 26, 40, 29)..close(), _fill(0xFFF4E2B8));
     c.drawPath(Path()..moveTo(34, 34)..quadraticBezierTo(25.5, 31, 26.5, 19.5)..quadraticBezierTo(32.5, 26, 40, 29)..close(), _line(0xFFE2C98F, 1.2));

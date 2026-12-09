@@ -12,7 +12,6 @@ abstract final class AppIcons {
   static const IconData gear = IconData(0xe272, fontFamily: _regular);
   static const IconData gearFill = IconData(0xe272, fontFamily: _fill);
 
-  // Yrunhii uildeluud 
   static const IconData bell = IconData(0xe0ce, fontFamily: _regular);
   static const IconData bellRinging = IconData(0xe5e8, fontFamily: _fill);
   static const IconData back = IconData(0xe138, fontFamily: _regular);
@@ -36,7 +35,6 @@ abstract final class AppIcons {
   static const IconData trendUp = IconData(0xe4ae, fontFamily: _regular);
   static const IconData trendDown = IconData(0xe4ac, fontFamily: _regular);
 
-  //bvrtgel profile
   static const IconData user = IconData(0xe4c2, fontFamily: _regular);
   static const IconData userPlus = IconData(0xe4d0, fontFamily: _regular);
   static const IconData mail = IconData(0xe218, fontFamily: _regular);
@@ -48,7 +46,6 @@ abstract final class AppIcons {
   static const IconData warning = IconData(0xe4e2, fontFamily: _regular);
   static const IconData calendarBlank = IconData(0xe108, fontFamily: _regular);
 
-  // Тохиргоо
   static const IconData palette = IconData(0xe6c8, fontFamily: _regular);
   static const IconData smiley = IconData(0xe436, fontFamily: _regular);
   static const IconData translate = IconData(0xe4a2, fontFamily: _regular);
@@ -61,7 +58,6 @@ abstract final class AppIcons {
   static const IconData moon = IconData(0xe330, fontFamily: _fill);
   static const IconData leaf = IconData(0xe2da, fontFamily: _fill);
 
-  // Чимэглэл, карт (дүүргэлттэй)
   static const IconData lotus = IconData(0xe6cc, fontFamily: _fill);
   static const IconData microphone = IconData(0xe326, fontFamily: _fill);
   static const IconData stop = IconData(0xe46c, fontFamily: _fill);
@@ -78,7 +74,6 @@ abstract final class AppIcons {
   static const IconData chartLineUp = IconData(0xe156, fontFamily: _fill);
   static const IconData lifebuoy = IconData(0xe63a, fontFamily: _fill);
 
-  // Тэмдгүүд (badge)
   static const IconData plant = IconData(0xebae, fontFamily: _fill);
   static const IconData barbell = IconData(0xe0b6, fontFamily: _fill);
   static const IconData trophy = IconData(0xe67e, fontFamily: _fill);

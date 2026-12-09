@@ -172,7 +172,7 @@ class FakeCloudStore extends CloudStore {
   }
 }
 
-/// Claude-ийн оронд тогтмол хариу өгөх хуурамч хувилбар (дуудлагыг тэмдэглэнэ).
+/// AI (Claude, Gemini)-ийн оронд тогтмол хариу өгөх хуурамч хувилбар (дуудлагыг тэмдэглэнэ).
 class FakeAiService extends AiService {
   FakeAiService({this.available = true, this.reply = 'Сайхан байна!', this.error});
 

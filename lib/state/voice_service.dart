@@ -59,7 +59,7 @@ class ElevenLabsVoiceService extends VoiceService {
     defaultValue: 'JBFqnCBsd6RMkjVDRZzb',
   );
 
-  /// Монгол хэлийг дэмждэг загвар (eleven_multilingual_v2, flash v2.5 дэмждэггүй).
+  /// TTS загвар. Монгол хэлийг зөвхөн v4, v3 загварууд дэмждэг.
   static const String _envTtsModel = String.fromEnvironment(
     'ELEVENLABS_TTS_MODEL',
     defaultValue: 'eleven_v4_turbo',

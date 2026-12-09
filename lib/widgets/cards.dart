@@ -353,7 +353,7 @@ class ChoiceTile extends StatelessWidget {
   }
 }
 
-/// Сэдэв сонгох карт (гэрэлтэй / бараан / байгалийн).
+/// Сэдэв сонгох карт (гэрэлтэй / бараан / ягаан).
 class ThemeChoice extends StatelessWidget {
   const ThemeChoice({
     required this.mode,

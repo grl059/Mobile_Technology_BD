@@ -5,14 +5,14 @@ import 'package:flutter/widgets.dart';
 /// дарааллыг нь өөрчилж болохгүй (шинэ амьтныг төгсгөлд нь нэмнэ).
 /// Зургийг нь `widgets/animal_avatar.dart` зурна.
 enum AvatarAnimal {
-  cat(Color(0xFFFFE9D6)), // Муур
-  dog(Color(0xFFDDEBFB)), // Нохой
-  rabbit(Color(0xFFFDE1EA)), // Туулай
-  bird(Color(0xFFE1F3E5)), // Шувуу (дэгдээхий)
-  fish(Color(0xFFDCF1F7)), // Загас
-  butterfly(Color(0xFFEEE5FB)), // Эрвээхэй
-  horse(Color(0xFFFFF1D3)), // Морь
-  cow(Color(0xFFE4F4E2)); // Үхэр
+  cat(Color(0xFFFFE9D6)),
+  dog(Color(0xFFDDEBFB)),
+  rabbit(Color(0xFFFDE1EA)),
+  bird(Color(0xFFE1F3E5)),
+  fish(Color(0xFFDCF1F7)),
+  butterfly(Color(0xFFEEE5FB)),
+  horse(Color(0xFFFFF1D3)),
+  cow(Color(0xFFE4F4E2));
 
   const AvatarAnimal(this.background);
 
